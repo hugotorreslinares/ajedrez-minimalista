@@ -8,7 +8,7 @@ body {
   font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-.app { width: min(94vw, 620px); margin: 0 auto; padding: 10px 0 20px; }
+.app { --board: min(94vw, calc(100dvh - 190px)); width: var(--board); margin: 0 auto; padding: 10px 0 12px; }
 
 header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
@@ -19,7 +19,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
 .board {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  width: min(100%, 62dvh);
+  width: var(--board);
   margin: 0 auto;
   border: 1px solid #111;
   user-select: none;
@@ -119,13 +119,15 @@ button { font: inherit; }
 
 .history {
   margin: 0;
+  max-height: 76px;
+  overflow-y: auto;
   padding-left: 24px;
   font-size: 14px;
   color: #444;
   font-variant-numeric: tabular-nums;
   columns: 2;
 }
-.panel { border: 1px solid #111; padding: 10px; margin: 8px 0 8px; }
+.panel { border: 1px solid #111; padding: 10px; margin: 8px auto; width: min(100%, 620px); }
 .panel .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .diff-btn { font: inherit; font-size: 14px; padding: 8px 14px; border: 1px solid #111; border-radius: 999px; background: transparent; color: #111; cursor: pointer; }
 .diff-btn.active { background: #111; color: #fff; }
@@ -139,7 +141,7 @@ button { font: inherit; }
 .room[hidden] { display: none; }
 .room strong { font-size: 26px; letter-spacing: 0.18em; }
 .room p { flex-basis: 100%; }
-.save-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; border: 1px solid #111; padding: 10px; margin-bottom: 8px; }
+.save-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; border: 1px solid #111; padding: 10px; margin: 0 auto 8px; width: min(100%, 620px); }
 .save-box button { font: inherit; padding: 7px 12px; border: 1px solid #111; border-radius: 999px; background: #111; color: #fff; cursor: pointer; }
 .save-box button + button { background: transparent; color: #111; }
 .save-box span { flex-basis: 100%; color: #111; }
@@ -155,12 +157,12 @@ button { font: inherit; }
 .ghost-btn { border: 0; background: transparent; color: #333; text-decoration: underline; padding: 6px 4px; cursor: pointer; font: inherit; font-size: 14px; }
 .panel .ghost-btn { background: transparent; color: #333; border: 0; padding: 6px 4px; display: block; margin: 0 auto; }
 
-.room-banner { border: 1px solid #111; padding: 10px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; text-align: center; }
+.room-banner { border: 1px solid #111; padding: 10px; margin: 0 auto 8px; width: min(100%, 620px); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; text-align: center; }
 .room-banner span { flex-basis: 100%; color: #555; font-size: 14px; }
 .room-banner strong { font-size: 24px; letter-spacing: 0.18em; }
 .room-banner button { font: inherit; padding: 8px 14px; border: 1px solid #111; border-radius: 999px; background: #111; color: #fff; cursor: pointer; }
 
-.archive { border: 1px solid #111; padding: 10px; margin: 0 0 10px; }
+.archive { border: 1px solid #111; padding: 10px; margin: 0 auto 10px; width: min(100%, 620px); }
 .archive-head { display: flex; align-items: center; justify-content: space-between; }
 .archive-head h2 { margin: 0; font-size: 18px; }
 .archive-head button { font: inherit; padding: 6px 12px; border: 1px solid #111; border-radius: 999px; background: transparent; cursor: pointer; }
@@ -233,4 +235,10 @@ button { font: inherit; }
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
+}
+
+/* Pantallas bajas (portátil apaisado / móvil horizontal): más tablero, historial mínimo */
+@media (max-height: 500px) {
+  .app { --board: min(94vw, calc(100dvh - 150px)); }
+  .history { max-height: 44px; }
 }
