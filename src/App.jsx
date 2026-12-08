@@ -31,6 +31,36 @@ function relayUrlForPage() {
   return null;
 }
 
+const SAVE_KEY = 'ajedrez-guardada-v1';
+const PLAYER_KEY = 'ajedrez-player-id-v1';
+
+function getPlayerId() {
+  try {
+    const sessionId = sessionStorage.getItem(PLAYER_KEY + '-session');
+    if (sessionId) return sessionId;
+    let id = localStorage.getItem(PLAYER_KEY);
+    if (!id) {
+      id = (window.crypto && window.crypto.randomUUID)
+        ? window.crypto.randomUUID()
+        : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(PLAYER_KEY, id);
+    }
+    return id;
+  } catch (e) { return 'anon'; }
+}
+
+function loadSavedGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (!saved || saved.version !== 1 || !saved.ui || !saved.ui.game ||
+        !Array.isArray(saved.ui.game.board) || saved.ui.game.board.length !== 8 ||
+        !Array.isArray(saved.ui.history)) return null;
+    return saved;
+  } catch (e) { return null; }
+}
+
 function findMove(game, from, to) {
   return legalMoves(game, from.r, from.c).find((m) => m.to.r === to.r && m.to.c === to.c) || null;
 }
@@ -53,6 +83,7 @@ function applyToUi(state, move) {
 
 function reducer(state, action) {
   if (action.type === 'RESET') return initialUiState();
+  if (action.type === 'RESTORE') return action.snapshot;
   if (action.type === 'APPLY') return applyToUi(state, action.move);
   if (action.type === 'REBUILD') {
     let next = initialUiState();
@@ -79,7 +110,9 @@ export default function App() {
     catch (e) { return ''; }
   });
 
+  const [savedGame, setSavedGame] = useState(loadSavedGame);
   const peerRef = useRef(null);
+  const playerIdRef = useRef(getPlayerId());
   const connRef = useRef(null);
   const wsRef = useRef(null);
   const joinTimerRef = useRef(null);
@@ -109,6 +142,38 @@ export default function App() {
     };
   }, []);
 
+  // Autosave en localStorage: al cerrar y volver, se ofrece continuar.
+  useEffect(() => {
+    if (savedGame && ui.history.length === 0) return; // aún no decidió el usuario
+    try {
+      if (ui.history.length === 0) localStorage.removeItem(SAVE_KEY);
+      else localStorage.setItem(SAVE_KEY, JSON.stringify({
+        version: 1, savedAt: Date.now(), ui, flipped,
+        mode: isOnline ? 'online' : 'local', myColor, roomCode,
+      }));
+    } catch (e) { /* localStorage no disponible */ }
+  }, [ui, flipped, isOnline, myColor, roomCode, savedGame]);
+
+  function continueSaved() {
+    if (!savedGame) return;
+    dispatch({ type: 'RESTORE', snapshot: savedGame.ui });
+    setSelected(null);
+    setFlipped(!!savedGame.flipped);
+    if (savedGame.mode === 'online') {
+      setMyColor(savedGame.myColor || null);
+      setOnlineStatus('Partida online guardada restaurada en este dispositivo, sin conexión con tu rival. Sigue jugando en local o entra de nuevo con tu código de partida.');
+    } else {
+      setOnlineStatus('Partida local restaurada.');
+    }
+    setSavedGame(null);
+  }
+
+  function discardSaved() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* noop */ }
+    setSavedGame(null);
+    setOnlineStatus('Partida guardada descartada.');
+  }
+
   function resetBoard() {
     dispatch({ type: 'RESET' });
     setSelected(null);
@@ -128,8 +193,9 @@ export default function App() {
     if (onlineRef.current) sendData({ type: 'move', move: coords });
   }
 
-  function startOnlineGame(color) {
+  function startOnlineGame(color, moves) {
     resetBoard();
+    if (moves && moves.length) dispatch({ type: 'REBUILD', coords: moves });
     setMyColor(color);
     setIsOnline(true);
     setFlipped(color === 'b');
@@ -140,7 +206,7 @@ export default function App() {
   function onPeerData(data) {
     if (!data || !data.type) return;
     if (data.type === 'start') {
-      startOnlineGame(data.color || 'b');
+      startOnlineGame(data.color || 'b', data.moves);
     } else if (data.type === 'move' && data.move) {
       const move = findMove(uiRef.current.game, data.move.from, data.move.to);
       if (move) { dispatch({ type: 'APPLY', move }); setSelected(null); }
@@ -172,10 +238,15 @@ export default function App() {
       setOnlineStatus('Esperando rival. Comparte el código ' + code + '.');
       try { window.history.replaceState(null, '', '?code=' + code); } catch (e) { /* file:// */ }
     } else if (msg.action === 'joined') {
-      setOnlineStatus('Conectado. Esperando inicio de tu rival…');
+      startOnlineGame(msg.color || 'b', msg.moves);
+      if (msg.color === 'w') setOnlineStatus('Partida restaurada. Eres blancas. Esperando a tu rival…');
+      else if (msg.moves && msg.moves.length) setOnlineStatus('Partida restaurada. Eres negras.');
     } else if (msg.action === 'peer-joined') {
-      startOnlineGame('w');
-      sendData({ type: 'start', color: 'b' });
+      startOnlineGame('w', msg.moves);
+      sendData({ type: 'start', color: 'b', moves: msg.moves || [] });
+    } else if (msg.action === 'peer-back') {
+      if (msg.moves && msg.moves.length) dispatch({ type: 'REBUILD', coords: msg.moves });
+      setOnlineStatus('Tu rival volvió. Posición sincronizada.');
     } else if (msg.action === 'relay') {
       onPeerData(msg.data);
     } else if (msg.action === 'peer-left') {
@@ -188,7 +259,7 @@ export default function App() {
   function openRelay(url, code, isHost) {
     const ws = new WebSocket(url);
     wsRef.current = ws;
-    ws.onopen = () => { ws.send(JSON.stringify({ action: isHost ? 'create' : 'join', code })); };
+    ws.onopen = () => { ws.send(JSON.stringify({ action: isHost ? 'create' : 'join', code, playerId: playerIdRef.current })); };
     ws.onmessage = (event) => relayMessageHandler(event, code);
     ws.onerror = () => { setOnlineStatus('Error conectando al servidor de partidas.'); };
     ws.onclose = () => { if (onlineRef.current) setOnlineStatus('Rival desconectado. La partida queda en pausa.'); };
@@ -341,6 +412,16 @@ export default function App() {
           </div>
         ) : null}
         <p aria-live="polite">{onlineStatus}</p>
+        {savedGame && ui.history.length === 0 ? (
+          <div className="save-box">
+            <span>
+              Partida guardada ({new Date(savedGame.savedAt).toLocaleString('es')})
+              {' '}— {savedGame.mode === 'online' ? 'online' : 'local'}.
+            </span>
+            <button type="button" onClick={continueSaved}>Continuar</button>
+            <button type="button" onClick={discardSaved}>Descartar</button>
+          </div>
+        ) : null}
       </section>
 
       <div className="captured" aria-label="Capturadas arriba">

@@ -90,3 +90,5 @@ button { font: inherit; }
 .room[hidden] { display: none; }
 .room strong { font-size: 26px; letter-spacing: 0.18em; }
 .room p { flex-basis: 100%; }
+.save-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; font-size: 14px; }
+.save-box span { flex-basis: 100%; color: #111; }

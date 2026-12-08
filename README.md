@@ -41,6 +41,11 @@ Para usar el relay desde GitHub Pages:
 
 El repo trae .github/workflows/pages.yml: al subir a main, Actions compila y publica dist/. Sin relay configurado, el online funciona vía PeerJS.
 
+## Guardar y continuar después
+
+- Autosave en localStorage: cada jugada se guarda en tu navegador; al volver, la app ofrece «Continuar» o «Descartar» la partida guardada. Ideal para partidas locales en el mismo dispositivo. Limitación: vive solo en ese navegador/dispositivo.
+- Online con relay: el servidor persiste cada sala y sus jugadas en data/rooms.json. Si cierras la app, vuelve entrando con el mismo código de partida (conservas tu color gracias a tu playerId en localStorage) y la posición se restaura en ambos lados. Las salas se conservan 30 días.
+
 ## API key
 
 Si añades una clave: guárdala en .env (está en .gitignore; plantilla en .env.example). Nunca en el código del navegador, todo lo visible al cliente es público. Para secretos de verdad, usa server/ como proxy.
