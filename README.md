@@ -55,6 +55,10 @@ El motor evalúa material y posición (caballos al centro, peones que avanzan, t
 
 El botón «Partidas terminadas» abre el archivo de partidas acabadas (guardado en localStorage). Cada partida que termina en mate o tablas se archiva sola con su resultado — Ganada / Perdida / Empate desde tu perspectiva en CPU y Online, o «Ganan blancas/negras» en local — junto a modo, dificultad, número de jugadas, fecha y notación completa. Cada registro se puede borrar con ✕.
 
+## Reloj y menú en partida
+
+Durante la partida solo se ven la cabecera con el turno, una barra fina con los relojes de blancas y negras (corre el reloj de quien tiene el turno; se guarda junto con la partida) y el tablero ocupando casi toda la pantalla. Todas las opciones — nueva partida, girar tablero, pantalla completa en local, dificultad contra la CPU, partidas terminadas y volver al menú principal — están dentro del botón «☰ Menú» (arriba a la derecha), oculto por defecto.
+
 ## Guardar y continuar después
 
 - Autosave en localStorage: cada jugada se guarda en tu navegador; al volver, la app ofrece «Continuar» o «Descartar» la partida guardada. Ideal para partidas locales en el mismo dispositivo. Limitación: vive solo en ese navegador/dispositivo.

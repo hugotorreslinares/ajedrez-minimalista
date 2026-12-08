@@ -112,6 +112,12 @@ const ARCHIVE_KEY = 'ajedrez-archivo-v1';
 
 function newGameId() { return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
+function formatClock(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
 function loadArchive() {
   try {
     const parsed = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]');
@@ -223,6 +229,8 @@ export default function App() {
   const [savedGame, setSavedGame] = useState(loadSavedGame);
   const [archive, setArchive] = useState(loadArchive);
   const [showArchive, setShowArchive] = useState(false);
+  const [clocks, setClocks] = useState({ w: 0, b: 0 });
+  const [showGameMenu, setShowGameMenu] = useState(false);
   const [gameId, setGameId] = useState(newGameId);
   const peerRef = useRef(null);
   const playerIdRef = useRef(getPlayerId());
@@ -266,14 +274,15 @@ export default function App() {
       if (ui.history.length === 0) localStorage.removeItem(SAVE_KEY);
       else localStorage.setItem(SAVE_KEY, JSON.stringify({
         version: 1, savedAt: Date.now(), ui, flipped,
-        mode: mode === 'cpu' ? 'cpu' : isOnline ? 'online' : 'local', myColor, roomCode,
+        mode: mode === 'cpu' ? 'cpu' : isOnline ? 'online' : 'local', myColor, roomCode, clocks,
       }));
     } catch (e) { /* localStorage no disponible */ }
-  }, [ui, flipped, isOnline, myColor, roomCode, savedGame, mode]);
+  }, [ui, flipped, isOnline, myColor, roomCode, savedGame, mode, clocks]);
 
   function continueSaved() {
     if (!savedGame) return;
     dispatch({ type: 'RESTORE', snapshot: savedGame.ui });
+    setClocks(savedGame.clocks && typeof savedGame.clocks.w === 'number' ? savedGame.clocks : { w: 0, b: 0 });
     setSelected(null);
     setFlipped(!!savedGame.flipped);
     if (savedGame.mode === 'cpu') {
@@ -298,6 +307,8 @@ export default function App() {
   }
 
   function resetBoard() {
+    setClocks({ w: 0, b: 0 });
+    setShowGameMenu(false);
     const id = newGameId();
     setGameId(id);
     gameIdRef.current = id;
@@ -558,7 +569,18 @@ export default function App() {
     }
   }
 
+  // Reloj de la partida: corre para el jugador en turno, sin contar antes de la primera jugada ni al terminar.
+  useEffect(() => {
+    if (mode === 'menu' || terminal || ui.history.length === 0) return;
+    const turn = game.turn;
+    const timer = setInterval(() => {
+      setClocks((prev) => ({ w: prev.w, b: prev.b, [turn]: prev[turn] + 1 }));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [mode, terminal, ui.history.length, game.turn]);
+
   function goToMenu() {
+    setShowGameMenu(false);
     cleanupPeer();
     setMode('menu');
     setIsOnline(false);
@@ -622,7 +644,7 @@ export default function App() {
   }
 
   return (
-    <main ref={appRef} className={focusMode ? 'app focus-mode' : 'app'}>
+    <main ref={appRef} className={'app' + (focusMode ? ' focus-mode' : '') + (mode !== 'menu' ? ' in-game' : '')}>
       <header>
         <h1>Ajedrez</h1>
         <p id="status" aria-live="polite">{statusText}</p>
@@ -674,19 +696,34 @@ export default function App() {
           </button>
         </section>
       ) : (
-        <div className="toolbar">
-          <span className="toolbar-status" aria-live="polite">{onlineStatus}</span>
-          <div className="toolbar-actions">
-            {mode === 'cpu' ? difficultyButtons : null}
-            {mode === 'local' ? (
-              <button type="button" onClick={toggleFullscreen}>
-                {nativeFs || focusMode ? 'Salir pantalla completa' : 'Pantalla completa'}
-              </button>
-            ) : null}
-            <button type="button" onClick={goToMenu}>Menú</button>
-          </div>
+        <div className="clockbar" aria-label="Reloj de la partida">
+          <span className={'clock' + (game.turn === 'w' && !terminal ? ' active' : '')}>♔ {formatClock(clocks.w)}</span>
+          <span className="clock-status" aria-live="polite">{onlineStatus}</span>
+          <span className={'clock' + (game.turn === 'b' && !terminal ? ' active' : '')}>{formatClock(clocks.b)} ♚</span>
         </div>
       )}
+
+      {mode !== 'menu' && showGameMenu ? (
+        <div className="game-menu">
+          <button type="button" onClick={() => { handleReset(); setShowGameMenu(false); }}>Nueva partida</button>
+          <button type="button" onClick={() => setFlipped((f) => !f)}>Girar tablero</button>
+          {mode === 'local' ? (
+            <button type="button" onClick={toggleFullscreen}>
+              {nativeFs || focusMode ? 'Salir pantalla completa' : 'Pantalla completa'}
+            </button>
+          ) : null}
+          {mode === 'cpu' ? (
+            <div className="game-menu-diff">
+              <span>Dificultad:</span>
+              {difficultyButtons}
+            </div>
+          ) : null}
+          <button type="button" onClick={() => { setShowArchive((v) => !v); setShowGameMenu(false); }}>
+            Partidas terminadas ({archive.length})
+          </button>
+          <button type="button" onClick={goToMenu}>Menú principal</button>
+        </div>
+      ) : null}
 
       {mode === 'online' && roomCode ? (
         <div className="room-banner">
@@ -757,12 +794,11 @@ export default function App() {
         {renderCaptured(flipped ? ui.capturedByBlack : ui.capturedByWhite)}
       </div>
 
-      <div className="floating-controls">
-        <button type="button" onClick={handleReset} aria-label="Nueva partida" title="Nueva partida">↺</button>
-        <button type="button" onClick={() => setFlipped((f) => !f)} aria-label="Girar tablero" title="Girar tablero">⇕</button>
-      </div>
 
       <ol className="history" aria-label="Movimientos">{historyRows}</ol>
+      {mode !== 'menu' ? (
+        <button type="button" className="menu-btn" aria-expanded={showGameMenu} aria-label="Menú de la partida" onClick={() => setShowGameMenu((v) => !v)}>☰ Menú</button>
+      ) : null}
       <button type="button" className="fs-exit" onClick={exitFullscreen} aria-label="Salir pantalla completa">✕</button>
     </main>
   );

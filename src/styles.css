@@ -62,29 +62,60 @@ h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
 .square:focus-visible { outline: 3px solid #111; outline-offset: -3px; }
 
 button { font: inherit; }
-.floating-controls {
+.menu-btn {
   position: fixed;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  z-index: 40;
-}
-.floating-controls button {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
+  top: 10px;
+  right: 10px;
+  z-index: 70;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 999px;
   border: 1px solid #111;
   background: #111;
   color: #fff;
-  font-size: 20px;
-  line-height: 1;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
-.floating-controls button:last-child { background: #fff; color: #111; }
+.app.in-game header { padding-right: 104px; }
+.game-menu {
+  position: fixed;
+  top: 58px;
+  right: 10px;
+  z-index: 70;
+  width: min(280px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #111;
+  padding: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.game-menu > button {
+  font: inherit;
+  padding: 9px 12px;
+  border: 1px solid #111;
+  border-radius: 999px;
+  background: #fff;
+  color: #111;
+  cursor: pointer;
+}
+.game-menu > button:first-child { background: #111; color: #fff; }
+.game-menu-diff { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 4px 0; }
+.clockbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid #111;
+  padding: 5px 12px;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.clock { font-size: 15px; color: #555; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.clock.active { background: #111; color: #fff; font-weight: 650; }
+.clock-status { flex: 1; text-align: center; font-size: 13px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .history {
   margin: 0;
@@ -123,14 +154,6 @@ button { font: inherit; }
 .panel-status { color: #555; font-size: 14px; text-align: center; margin: 8px 0 0; }
 .ghost-btn { border: 0; background: transparent; color: #333; text-decoration: underline; padding: 6px 4px; cursor: pointer; font: inherit; font-size: 14px; }
 .panel .ghost-btn { background: transparent; color: #333; border: 0; padding: 6px 4px; display: block; margin: 0 auto; }
-
-.toolbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; border: 1px solid #111; padding: 6px 10px; margin: 8px 0; }
-.toolbar-status { font-size: 14px; color: #333; }
-.toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.toolbar-actions button { font: inherit; font-size: 14px; padding: 7px 12px; border: 1px solid #111; border-radius: 999px; background: #111; color: #fff; cursor: pointer; }
-.toolbar-actions .diff-btn { background: transparent; color: #111; }
-.toolbar-actions .diff-btn.active { background: #111; color: #fff; }
-.toolbar-actions .ghost-btn { border: 0; background: transparent; color: #333; text-decoration: underline; padding: 6px 2px; }
 
 .room-banner { border: 1px solid #111; padding: 10px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; text-align: center; }
 .room-banner span { flex-basis: 100%; color: #555; font-size: 14px; }
@@ -185,22 +208,20 @@ button { font: inherit; }
 .app.focus-mode .captured,
 .app:fullscreen .archive,
 .app.focus-mode .archive,
-.app:fullscreen .toolbar,
-.app.focus-mode .toolbar,
 .app:fullscreen .room-banner,
 .app.focus-mode .room-banner,
 .app:fullscreen .save-box,
 .app.focus-mode .save-box { display: none; }
 .app:fullscreen .board,
 .app.focus-mode .board {
-  width: min(100vw, 100vh);
-  height: min(100vw, 100vh);
+  width: min(100vw, calc(100vh - 52px));
+  height: min(100vw, calc(100vh - 52px));
 }
 .app:fullscreen .fs-exit,
 .app.focus-mode .fs-exit {
   display: block;
   position: fixed;
-  top: 10px;
+  bottom: 10px;
   right: 10px;
   z-index: 60;
   width: 44px;
