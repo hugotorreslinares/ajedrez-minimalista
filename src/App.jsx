@@ -2,7 +2,7 @@ import React, { useEffect, useReducer, useRef, useState } from 'react';
 import Peer from 'peerjs';
 import {
   GLYPH, initialState, legalMoves, allLegalMoves, applyMove,
-  inCheck, notation, capturedPiece, sqName, findKing,
+  inCheck, notation, capturedPiece, sqName, findKing, findBestMove,
 } from './engine.js';
 
 const PIECE_GLYPH = (p) => (p ? GLYPH[p.color + p.type] : '');
@@ -105,7 +105,9 @@ export default function App() {
   const [roomCode, setRoomCode] = useState(null);
   const [myColor, setMyColor] = useState(null);
   const [isOnline, setIsOnline] = useState(false);
-  const [mode, setMode] = useState('menu'); // 'menu' | 'local' | 'online'
+  const [mode, setMode] = useState('menu'); // 'menu' | 'local' | 'online' | 'cpu'
+  const [difficulty, setDifficulty] = useState('normal');
+  const difficultyLabel = difficulty === 'facil' ? 'Fácil' : difficulty === 'dificil' ? 'Difícil' : 'Normal';
   const [nativeFs, setNativeFs] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const appRef = useRef(null);
@@ -153,21 +155,26 @@ export default function App() {
       if (ui.history.length === 0) localStorage.removeItem(SAVE_KEY);
       else localStorage.setItem(SAVE_KEY, JSON.stringify({
         version: 1, savedAt: Date.now(), ui, flipped,
-        mode: isOnline ? 'online' : 'local', myColor, roomCode,
+        mode: mode === 'cpu' ? 'cpu' : isOnline ? 'online' : 'local', myColor, roomCode,
       }));
     } catch (e) { /* localStorage no disponible */ }
-  }, [ui, flipped, isOnline, myColor, roomCode, savedGame]);
+  }, [ui, flipped, isOnline, myColor, roomCode, savedGame, mode]);
 
   function continueSaved() {
     if (!savedGame) return;
     dispatch({ type: 'RESTORE', snapshot: savedGame.ui });
     setSelected(null);
     setFlipped(!!savedGame.flipped);
-    setMode('local');
-    if (savedGame.mode === 'online') {
+    if (savedGame.mode === 'cpu') {
+      setMode('cpu');
+      setMyColor('w');
+      setOnlineStatus('Partida contra la computadora restaurada (' + difficultyLabel + '). Juegas con blancas.');
+    } else if (savedGame.mode === 'online') {
+      setMode('local');
       setMyColor(savedGame.myColor || null);
       setOnlineStatus('Partida online guardada restaurada en este dispositivo, sin conexión con tu rival. Sigue jugando en local o entra de nuevo con tu código de partida.');
     } else {
+      setMode('local');
       setOnlineStatus('Partida local restaurada.');
     }
     setSavedGame(null);
@@ -342,6 +349,32 @@ export default function App() {
     });
   }
 
+  function startCpu() {
+    cleanupPeer();
+    setMode('cpu');
+    setIsOnline(false);
+    setMyColor('w');
+    setFlipped(false);
+    setRoomCode(null);
+    resetBoard();
+    setOnlineStatus('Contra la computadora (' + difficultyLabel + '). Juegas con blancas.');
+  }
+
+  // Turno de la computadora: tras una pausa breve, responde según dificultad.
+  useEffect(() => {
+    if (mode !== 'cpu' || game.turn !== 'b' || terminal) return;
+    setOnlineStatus('La computadora está pensando…');
+    const timer = setTimeout(() => {
+      const move = findBestMove(game, difficulty);
+      if (move) {
+        dispatch({ type: 'APPLY', move });
+        setSelected(null);
+        setOnlineStatus('Tu turno.');
+      }
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [mode, game, difficulty, terminal]);
+
   function playLocal() {
     cleanupPeer();
     setMode('local');
@@ -395,10 +428,11 @@ export default function App() {
       if (!wsOpen && (!connRef.current || !connRef.current.open)) { setOnlineStatus('Esperando conexión con tu rival…'); return; }
       if (game.turn !== myColor) return;
     }
+    if (mode === 'cpu' && game.turn !== 'w') return;
     const move = selectedMoves.find((m) => m.to.r === r && m.to.c === c);
     if (move) { doMove(move); return; }
     const piece = game.board[r][c];
-    if (piece && piece.color === game.turn && (!isOnline || piece.color === myColor)) setSelected({ r, c });
+    if (piece && piece.color === game.turn && (!isOnline || piece.color === myColor) && (mode !== 'cpu' || piece.color === 'w')) setSelected({ r, c });
     else setSelected(null);
   }
 
@@ -419,6 +453,14 @@ export default function App() {
 
   const rows = Array.from({ length: 8 }, (_, i) => (flipped ? 7 - i : i));
   const cols = rows;
+  const difficultySelect = (
+    <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} aria-label="Dificultad de la computadora">
+      <option value="facil">Fácil</option>
+      <option value="normal">Normal</option>
+      <option value="dificil">Difícil</option>
+    </select>
+  );
+
   const historyRows = [];
   for (let i = 0; i < ui.history.length; i += 2) {
     historyRows.push(
@@ -441,6 +483,10 @@ export default function App() {
               <button type="button" onClick={playLocal}>En este dispositivo</button>
             </div>
             <div className="row">
+              {difficultySelect}
+              <button type="button" onClick={startCpu}>Contra la computadora</button>
+            </div>
+            <div className="row">
               <input
                 type="text" value={joinCode} maxLength={6} autoComplete="off" autoCapitalize="characters"
                 spellCheck={false} placeholder="Código (ej. K7P2QX)" aria-label="Código de partida"
@@ -453,9 +499,9 @@ export default function App() {
         ) : (
           <div className="row">
             <button type="button" onClick={goToMenu}>
-              {mode === 'local' ? 'Jugar online' : 'Salir de partida online'}
+              {mode === 'local' ? 'Jugar online' : mode === 'cpu' ? 'Menú principal' : 'Salir de partida online'}
             </button>
-            {mode === 'local' ? (
+            {mode === 'cpu' ? difficultySelect : mode === 'local' ? (
               <button type="button" onClick={toggleFullscreen}>
                 {nativeFs || focusMode ? 'Salir pantalla completa' : 'Pantalla completa'}
               </button>

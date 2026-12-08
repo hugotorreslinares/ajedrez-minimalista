@@ -41,6 +41,16 @@ Para usar el relay desde GitHub Pages:
 
 El repo trae .github/workflows/pages.yml: al subir a main, Actions compila y publica dist/. Sin relay configurado, el online funciona vía PeerJS.
 
+## Contra la computadora
+
+Elige dificultad (Fácil, Normal o Difícil) y pulsa «Contra la computadora». Juegas con blancas; la computadora responde con negras tras una breve pausa. La dificultad se puede cambiar en cualquier momento desde el selector del panel.
+
+- Fácil: mira 1 jugada y a menudo juega al azar (50%) — ideal para empezar.
+- Normal: profundidad 2 con poda alpha-beta.
+- Difícil: profundidad 3 con poda alpha-beta y ordenación de capturas (respuesta típica < 1 s).
+
+El motor evalúa material y posición (caballos al centro, peones que avanzan, torre en columna abierta, rey en esquina...). La evaluación y búsqueda viven en src/engine.js (evaluate, findBestMove).
+
 ## Guardar y continuar después
 
 - Autosave en localStorage: cada jugada se guarda en tu navegador; al volver, la app ofrece «Continuar» o «Descartar» la partida guardada. Ideal para partidas locales en el mismo dispositivo. Limitación: vive solo en ese navegador/dispositivo.

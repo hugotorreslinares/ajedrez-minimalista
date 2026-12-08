@@ -218,4 +218,104 @@ function notation(state, move) {
   return text;
 }
 
-export { GLYPH, LETTER, inBounds, opp, sqName, initialState, findKing, isAttacked, inCheck, legalMoves, allLegalMoves, applyMove, capturedPiece, notation };
+var PIECE_VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+var MATE_SCORE = 100000;
+
+// Evaluación desde el punto de vista de las blancas: material + posición simple.
+function evaluate(board) {
+  var score = 0;
+  for (var r = 0; r < 8; r++) {
+    for (var c = 0; c < 8; c++) {
+      var p = board[r][c];
+      if (!p) continue;
+      var sign = p.color === 'w' ? 1 : -1;
+      var rel = p.color === 'w' ? r : 7 - r; // fila relativa al jugador (0 = coronación)
+      var v = PIECE_VALUE[p.type];
+      if (p.type === 'p') {
+        v += (6 - rel) * 5;
+        if (c >= 2 && c <= 5) v += 4;
+      } else if (p.type === 'n') {
+        var dc = Math.abs(3.5 - c);
+        var dr = Math.abs(3.5 - r);
+        v += Math.round((7 - (dc + dr)) * 3);
+      } else if (p.type === 'b') {
+        if (c === r || c === 7 - r) v += 8;
+      } else if (p.type === 'r') {
+        var pawnOnFile = false;
+        for (var rr = 0; rr < 8; rr++) {
+          var q = board[rr][c];
+          if (q && q.type === 'p') pawnOnFile = true;
+        }
+        if (!pawnOnFile) v += 10;
+        if (rel === 1) v += 12;
+      } else if (p.type === 'q') {
+        var empty = 0;
+        for (var dr2 = -1; dr2 <= 1; dr2++) {
+          for (var dc2 = -1; dc2 <= 1; dc2++) {
+            if (!dr2 && !dc2) continue;
+            var nr = r + dr2;
+            var nc = c + dc2;
+            if (inBounds(nr, nc) && !board[nr][nc]) empty++;
+          }
+        }
+        v += empty;
+      } else if (p.type === 'k') {
+        if (rel === 7 && (c === 6 || c === 2 || c === 7 || c === 0)) v += 12;
+        else if (rel === 7 && c >= 2 && c <= 5) v -= 8;
+        if (rel < 5) v -= 10;
+      }
+      score += sign * v;
+    }
+  }
+  return score;
+}
+
+function orderMoves(game, moves) {
+  return moves
+    .map(function (m) {
+      var captured = capturedPiece(game, m);
+      var s = 0;
+      if (captured) s = PIECE_VALUE[captured.type] * 10 - PIECE_VALUE[game.board[m.from.r][m.from.c].type] / 10;
+      if (m.to.r === 0 || m.to.r === 7) s += 900;
+      return { m: m, s: s };
+    })
+    .sort(function (a, b) { return b.s - a.s; })
+    .map(function (x) { return x.m; });
+}
+
+function search(game, depth, alpha, beta, ply) {
+  var moves = allLegalMoves(game, game.turn);
+  if (moves.length === 0) return inCheck(game.board, game.turn) ? -MATE_SCORE + ply : 0;
+  if (depth === 0) return (game.turn === 'w' ? 1 : -1) * evaluate(game.board);
+  var best = -Infinity;
+  var ordered = orderMoves(game, moves);
+  for (var i = 0; i < ordered.length; i++) {
+    var score = -search(applyMove(game, ordered[i]), depth - 1, -beta, -alpha, ply + 1);
+    if (score > best) best = score;
+    if (best > alpha) alpha = best;
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+
+// level: 'facil' | 'normal' | 'dificil'. Devuelve un movimiento legal o null.
+function findBestMove(game, level) {
+  var moves = allLegalMoves(game, game.turn);
+  if (moves.length === 0) return null;
+  if (level === 'facil' && Math.random() < 0.5) {
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+  var depth = level === 'facil' ? 1 : level === 'dificil' ? 3 : 2;
+  var bestMove = null;
+  var best = -Infinity;
+  var alpha = -Infinity;
+  var ordered = orderMoves(game, moves);
+  for (var i = 0; i < ordered.length; i++) {
+    var score = -search(applyMove(game, ordered[i]), depth - 1, -Infinity, -alpha, 1);
+    if (score > best) { best = score; bestMove = ordered[i]; }
+    if (score > alpha) alpha = score;
+  }
+  return bestMove;
+}
+
+export { GLYPH, LETTER, inBounds, opp, sqName, initialState, findKing, isAttacked, inCheck, legalMoves, allLegalMoves, applyMove, capturedPiece, notation, evaluate, findBestMove };

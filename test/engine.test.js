@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { initialState, legalMoves, allLegalMoves, applyMove, inCheck } from '../src/engine.js';
+import { initialState, legalMoves, allLegalMoves, applyMove, inCheck, evaluate, findBestMove } from '../src/engine.js';
 
 function sq(s) { return { r: 8 - Number(s[1]), c: 'abcdefgh'.indexOf(s[0]) }; }
 function play(state, from, to) {
@@ -28,4 +28,19 @@ s = play(s, 'f1', 'c4'); s = play(s, 'f8', 'c5'); s = play(s, 'e1', 'g1');
 assert.strictEqual(s.board[sq('g1').r][sq('g1').c].type, 'k');
 assert.strictEqual(s.board[sq('f1').r][sq('f1').c].type, 'r');
 
-console.log('ok: 20 opening moves, fools mate, en passant, castling');
+assert.strictEqual(evaluate(initialState().board), 0, 'initial position balanced');
+
+// Mate de la erudita en 1: debe encontrar Qxf7#
+s = initialState();
+s = play(s, 'e2', 'e4'); s = play(s, 'e7', 'e5'); s = play(s, 'f1', 'c4'); s = play(s, 'b8', 'c6'); s = play(s, 'd1', 'h5'); s = play(s, 'g8', 'f6');
+const mateMove = findBestMove(s, 'normal');
+assert(mateMove, 'cpu found a move');
+assert.deepStrictEqual(mateMove.to, sq('f7'), 'cpu finds mate in 1');
+const mated = applyMove(s, mateMove);
+assert.strictEqual(allLegalMoves(mated, 'b').length, 0, 'mate in 1 is terminal');
+assert.strictEqual(findBestMove(mated, 'dificil'), null, 'no move when terminal');
+
+const easyMove = findBestMove(s, 'facil');
+assert(easyMove && sq('h5').r === easyMove.from.r, 'easy returns a legal move');
+
+console.log('ok: 20 opening moves, fools mate, en passant, castling, cpu mate-in-1');

@@ -82,6 +82,7 @@ button { font: inherit; }
 
 .panel { border: 1px solid #111; padding: 12px; margin: 12px 0 16px; }
 .panel .row { display: flex; gap: 8px; margin-bottom: 8px; }
+.panel select { font: inherit; padding: 9px 12px; border: 1px solid #111; border-radius: 999px; background: #fff; color: #111; }
 .panel button { font: inherit; padding: 9px 12px; border: 1px solid #111; background: #111; color: #fff; border-radius: 999px; cursor: pointer; }
 .panel button:last-child { background: transparent; color: #111; }
 .panel input { flex: 1; min-width: 0; font: inherit; padding: 9px 12px; border: 1px solid #111; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.12em; }
