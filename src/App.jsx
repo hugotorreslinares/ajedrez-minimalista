@@ -279,7 +279,7 @@ export default function App() {
     if (savedGame.mode === 'cpu') {
       setMode('cpu');
       setMyColor('w');
-      setOnlineStatus('Partida contra la computadora restaurada (' + difficultyLabel + '). Juegas con blancas.');
+      setOnlineStatus('Contra la computadora · ' + difficultyLabel);
     } else if (savedGame.mode === 'online') {
       setMode('local');
       setMyColor(savedGame.myColor || null);
@@ -503,7 +503,7 @@ export default function App() {
     setFlipped(false);
     setRoomCode(null);
     resetBoard();
-    setOnlineStatus('Contra la computadora (' + difficultyLabel + '). Juegas con blancas.');
+    setOnlineStatus('Contra la computadora · ' + difficultyLabel);
   }
 
   // Turno de la computadora: tras una pausa breve, responde según dificultad.
@@ -766,7 +766,6 @@ export default function App() {
       </div>
 
       <ol className="history" aria-label="Movimientos">{historyRows}</ol>
-      <p className="hint">Toca una pieza y luego una casilla marcada. El peon corona como dama.</p>
       <button type="button" className="fs-exit" onClick={exitFullscreen} aria-label="Salir pantalla completa">✕</button>
     </main>
   );

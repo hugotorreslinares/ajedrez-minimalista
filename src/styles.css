@@ -3,24 +3,24 @@
 body {
   margin: 0;
   min-height: 100vh;
-  display: grid;
-  place-items: center;
   background: #f7f7f5;
   color: #111;
   font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-.app { width: min(92vw, 560px); padding: 24px 0 40px; }
+.app { width: min(94vw, 620px); margin: 0 auto; padding: 10px 0 20px; }
 
 header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-h1 { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -0.02em; }
+h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
 #status { margin: 0; color: #555; }
 
-.captured { min-height: 28px; font-size: 22px; line-height: 1.2; color: #333; }
+.captured { min-height: 22px; font-size: 19px; line-height: 1.15; color: #333; }
 
 .board {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
+  width: min(100%, 56dvh);
+  margin: 0 auto;
   border: 1px solid #111;
   user-select: none;
 }
@@ -58,14 +58,14 @@ h1 { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -0.02em; }
 .square.in-check { box-shadow: inset 0 0 0 4px #b00020; }
 .square svg { width: 80%; height: 80%; pointer-events: none; }
 .captured span { margin-right: 2px; }
-.captured svg { width: 22px; height: 22px; vertical-align: -5px; }
+.captured svg { width: 19px; height: 19px; vertical-align: -4px; }
 .square:focus-visible { outline: 3px solid #111; outline-offset: -3px; }
 
-.controls { display: flex; gap: 8px; margin: 16px 0; }
+.controls { display: flex; gap: 8px; margin: 8px 0; }
 button { font: inherit; }
 .controls button {
   flex: 1;
-  padding: 10px 12px;
+  padding: 8px 12px;
   background: #111;
   color: #fff;
   border: 1px solid #111;
@@ -76,44 +76,43 @@ button { font: inherit; }
 
 .history {
   margin: 0;
-  padding-left: 28px;
+  padding-left: 24px;
+  font-size: 14px;
   color: #444;
   font-variant-numeric: tabular-nums;
   columns: 2;
 }
-.hint { color: #777; font-size: 14px; }
-
-.panel { border: 1px solid #111; padding: 12px; margin: 12px 0 16px; }
+.panel { border: 1px solid #111; padding: 10px; margin: 8px 0 8px; }
 .panel .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .diff-btn { font: inherit; font-size: 14px; padding: 8px 14px; border: 1px solid #111; border-radius: 999px; background: transparent; color: #111; cursor: pointer; }
 .diff-btn.active { background: #111; color: #fff; }
 .panel .diff-btn { background: transparent; color: #111; }
 .panel .diff-btn.active { background: #111; color: #fff; }
-.panel button { font: inherit; padding: 9px 12px; border: 1px solid #111; background: #111; color: #fff; border-radius: 999px; cursor: pointer; }
+.panel button { font: inherit; padding: 8px 12px; border: 1px solid #111; background: #111; color: #fff; border-radius: 999px; cursor: pointer; }
 .panel button:last-child { background: transparent; color: #111; }
-.panel input { flex: 1; min-width: 0; font: inherit; padding: 9px 12px; border: 1px solid #111; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.12em; }
+.panel input { flex: 1; min-width: 0; font: inherit; padding: 8px 12px; border: 1px solid #111; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.12em; }
 .panel p { margin: 4px 0 0; color: #555; font-size: 14px; }
 .room { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0 2px; }
 .room[hidden] { display: none; }
 .room strong { font-size: 26px; letter-spacing: 0.18em; }
 .room p { flex-basis: 100%; }
-.save-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; border: 1px solid #111; padding: 12px; margin-bottom: 12px; }
+.save-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; border: 1px solid #111; padding: 10px; margin-bottom: 8px; }
 .save-box button { font: inherit; padding: 7px 12px; border: 1px solid #111; border-radius: 999px; background: #111; color: #fff; cursor: pointer; }
 .save-box button + button { background: transparent; color: #111; }
 .save-box span { flex-basis: 100%; color: #111; }
 
-.tabs { display: flex; border: 1px solid #111; border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
-.tabs button { flex: 1; border: 0; background: transparent; color: #111; padding: 10px 4px; cursor: pointer; font: inherit; }
+.tabs { display: flex; border: 1px solid #111; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
+.tabs button { flex: 1; border: 0; background: transparent; color: #111; padding: 7px 4px; cursor: pointer; font: inherit; }
 .tabs button.active { background: #111; color: #fff; }
-.tab-hint { color: #555; text-align: center; margin: 0 0 12px; font-size: 14px; }
-.panel .primary { width: 100%; padding: 12px; font-size: 16px; }
-.diff-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.or { text-align: center; color: #888; font-size: 13px; margin: 12px 0 8px; }
-.panel-status { color: #555; font-size: 14px; text-align: center; margin: 12px 0 2px; }
+.tab-hint { color: #555; text-align: center; margin: 0 0 8px; font-size: 13px; }
+.panel .primary { width: 100%; padding: 10px; font-size: 16px; }
+.diff-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.or { text-align: center; color: #888; font-size: 13px; margin: 8px 0 6px; }
+.panel-status { color: #555; font-size: 14px; text-align: center; margin: 8px 0 0; }
 .ghost-btn { border: 0; background: transparent; color: #333; text-decoration: underline; padding: 6px 4px; cursor: pointer; font: inherit; font-size: 14px; }
 .panel .ghost-btn { background: transparent; color: #333; border: 0; padding: 6px 4px; display: block; margin: 0 auto; }
 
-.toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; border: 1px solid #111; padding: 8px 12px; margin: 12px 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; border: 1px solid #111; padding: 6px 10px; margin: 8px 0; }
 .toolbar-status { font-size: 14px; color: #333; }
 .toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .toolbar-actions button { font: inherit; font-size: 14px; padding: 7px 12px; border: 1px solid #111; border-radius: 999px; background: #111; color: #fff; cursor: pointer; }
@@ -121,17 +120,17 @@ button { font: inherit; }
 .toolbar-actions .diff-btn.active { background: #111; color: #fff; }
 .toolbar-actions .ghost-btn { border: 0; background: transparent; color: #333; text-decoration: underline; padding: 6px 2px; }
 
-.room-banner { border: 1px solid #111; padding: 12px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; text-align: center; }
+.room-banner { border: 1px solid #111; padding: 10px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; text-align: center; }
 .room-banner span { flex-basis: 100%; color: #555; font-size: 14px; }
-.room-banner strong { font-size: 28px; letter-spacing: 0.18em; }
+.room-banner strong { font-size: 24px; letter-spacing: 0.18em; }
 .room-banner button { font: inherit; padding: 8px 14px; border: 1px solid #111; border-radius: 999px; background: #111; color: #fff; cursor: pointer; }
 
-.archive { border: 1px solid #111; padding: 12px; margin: 0 0 16px; }
+.archive { border: 1px solid #111; padding: 10px; margin: 0 0 10px; }
 .archive-head { display: flex; align-items: center; justify-content: space-between; }
 .archive-head h2 { margin: 0; font-size: 18px; }
 .archive-head button { font: inherit; padding: 6px 12px; border: 1px solid #111; border-radius: 999px; background: transparent; cursor: pointer; }
 .archive-list { list-style: none; margin: 10px 0 0; padding: 0; }
-.archive-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 10px 0; border-top: 1px solid #ddd; }
+.archive-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 7px 0; border-top: 1px solid #ddd; }
 .archive-list .result { font-weight: 700; }
 .archive-list .result.win { color: #137333; }
 .archive-list .result.lose { color: #b00020; }
