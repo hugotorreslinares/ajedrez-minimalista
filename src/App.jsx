@@ -105,6 +105,7 @@ export default function App() {
   const [roomCode, setRoomCode] = useState(null);
   const [myColor, setMyColor] = useState(null);
   const [isOnline, setIsOnline] = useState(false);
+  const [mode, setMode] = useState('menu'); // 'menu' | 'local' | 'online'
   const [joinCode, setJoinCode] = useState(() => {
     try { return (new URLSearchParams(window.location.search).get('code') || '').toUpperCase().slice(0, 6); }
     catch (e) { return ''; }
@@ -159,6 +160,7 @@ export default function App() {
     dispatch({ type: 'RESTORE', snapshot: savedGame.ui });
     setSelected(null);
     setFlipped(!!savedGame.flipped);
+    setMode('local');
     if (savedGame.mode === 'online') {
       setMyColor(savedGame.myColor || null);
       setOnlineStatus('Partida online guardada restaurada en este dispositivo, sin conexión con tu rival. Sigue jugando en local o entra de nuevo con tu código de partida.');
@@ -194,6 +196,7 @@ export default function App() {
   }
 
   function startOnlineGame(color, moves) {
+    setMode('online');
     resetBoard();
     if (moves && moves.length) dispatch({ type: 'REBUILD', coords: moves });
     setMyColor(color);
@@ -277,6 +280,7 @@ export default function App() {
 
   function createGame() {
     cleanupPeer();
+    setMode('online');
     const code = genCode();
     setIsOnline(false);
     setMyColor('w');
@@ -313,6 +317,7 @@ export default function App() {
     const code = joinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 6) { setOnlineStatus('Ingresa un código de 6 caracteres.'); return; }
     cleanupPeer();
+    setMode('online');
     setIsOnline(false);
     setMyColor('b');
     setOnlineStatus('Conectando con la partida ' + code + '…');
@@ -336,12 +341,22 @@ export default function App() {
 
   function playLocal() {
     cleanupPeer();
+    setMode('local');
     setIsOnline(false);
     setMyColor(null);
     setFlipped(false);
     setRoomCode(null);
     resetBoard();
     setOnlineStatus('Modo local: dos jugadores en este dispositivo.');
+  }
+
+  function goToMenu() {
+    cleanupPeer();
+    setMode('menu');
+    setIsOnline(false);
+    setMyColor(null);
+    setRoomCode(null);
+    setOnlineStatus('Crea una partida online o juega en este dispositivo.');
   }
 
   function handleSquare(r, c) {
@@ -390,19 +405,29 @@ export default function App() {
       </header>
 
       <section className="panel" aria-label="Modo de juego">
-        <div className="row">
-          <button type="button" onClick={createGame}>Crear partida online</button>
-          <button type="button" onClick={playLocal}>En este dispositivo</button>
-        </div>
-        <div className="row">
-          <input
-            type="text" value={joinCode} maxLength={6} autoComplete="off" autoCapitalize="characters"
-            spellCheck={false} placeholder="Código (ej. K7P2QX)" aria-label="Código de partida"
-            onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
-            onKeyDown={(e) => { if (e.key === 'Enter') joinGame(); }}
-          />
-          <button type="button" onClick={joinGame}>Unirse a partida</button>
-        </div>
+        {mode === 'menu' ? (
+          <>
+            <div className="row">
+              <button type="button" onClick={createGame}>Crear partida online</button>
+              <button type="button" onClick={playLocal}>En este dispositivo</button>
+            </div>
+            <div className="row">
+              <input
+                type="text" value={joinCode} maxLength={6} autoComplete="off" autoCapitalize="characters"
+                spellCheck={false} placeholder="Código (ej. K7P2QX)" aria-label="Código de partida"
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                onKeyDown={(e) => { if (e.key === 'Enter') joinGame(); }}
+              />
+              <button type="button" onClick={joinGame}>Unirse a partida</button>
+            </div>
+          </>
+        ) : (
+          <div className="row">
+            <button type="button" onClick={goToMenu}>
+              {mode === 'local' ? 'Jugar online' : 'Salir de partida online'}
+            </button>
+          </div>
+        )}
         {roomCode ? (
           <div className="room">
             <span>Tu código:</span>
