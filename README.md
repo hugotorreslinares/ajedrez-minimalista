@@ -51,6 +51,10 @@ Elige dificultad (Fácil, Normal o Difícil) y pulsa «Contra la computadora». 
 
 El motor evalúa material y posición (caballos al centro, peones que avanzan, torre en columna abierta, rey en esquina...). La evaluación y búsqueda viven en src/engine.js (evaluate, findBestMove).
 
+## Partidas terminadas
+
+El botón «Partidas terminadas» abre el archivo de partidas acabadas (guardado en localStorage). Cada partida que termina en mate o tablas se archiva sola con su resultado — Ganada / Perdida / Empate desde tu perspectiva en CPU y Online, o «Ganan blancas/negras» en local — junto a modo, dificultad, número de jugadas, fecha y notación completa. Cada registro se puede borrar con ✕.
+
 ## Guardar y continuar después
 
 - Autosave en localStorage: cada jugada se guarda en tu navegador; al volver, la app ofrece «Continuar» o «Descartar» la partida guardada. Ideal para partidas locales en el mismo dispositivo. Limitación: vive solo en ese navegador/dispositivo.

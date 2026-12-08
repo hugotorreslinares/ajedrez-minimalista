@@ -41,6 +41,6 @@ assert.strictEqual(allLegalMoves(mated, 'b').length, 0, 'mate in 1 is terminal')
 assert.strictEqual(findBestMove(mated, 'dificil'), null, 'no move when terminal');
 
 const easyMove = findBestMove(s, 'facil');
-assert(easyMove && sq('h5').r === easyMove.from.r, 'easy returns a legal move');
+assert(easyMove && legalMoves(s, easyMove.from.r, easyMove.from.c).some((m) => m.to.r === easyMove.to.r && m.to.c === easyMove.to.c), 'easy returns a legal move');
 
 console.log('ok: 20 opening moves, fools mate, en passant, castling, cpu mate-in-1');

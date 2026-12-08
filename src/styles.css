@@ -94,6 +94,20 @@ button { font: inherit; }
 .save-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; font-size: 14px; }
 .save-box span { flex-basis: 100%; color: #111; }
 
+.archive { border: 1px solid #111; padding: 12px; margin: 0 0 16px; }
+.archive-head { display: flex; align-items: center; justify-content: space-between; }
+.archive-head h2 { margin: 0; font-size: 18px; }
+.archive-head button { font: inherit; padding: 6px 12px; border: 1px solid #111; border-radius: 999px; background: transparent; cursor: pointer; }
+.archive-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.archive-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 10px 0; border-top: 1px solid #ddd; }
+.archive-list .result { font-weight: 700; }
+.archive-list .result.win { color: #137333; }
+.archive-list .result.lose { color: #b00020; }
+.archive-list .result.draw { color: #666; }
+.archive-list .meta { color: #555; font-size: 14px; }
+.archive-list .movetext { flex-basis: 100%; color: #333; font-size: 14px; overflow-wrap: anywhere; }
+.archive-list li button { margin-left: auto; font: inherit; border: 0; background: transparent; color: #888; cursor: pointer; padding: 2px 6px; }
+
 .fs-exit { display: none; }
 
 /* Pantalla completa / modo enfoque: solo el tablero, a toda pantalla */
@@ -127,7 +141,9 @@ button { font: inherit; }
 .app:fullscreen .hint,
 .app.focus-mode .hint,
 .app:fullscreen .captured,
-.app.focus-mode .captured { display: none; }
+.app.focus-mode .captured,
+.app:fullscreen .archive,
+.app.focus-mode .archive { display: none; }
 .app:fullscreen .board,
 .app.focus-mode .board {
   width: min(100vw, 100vh);

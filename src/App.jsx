@@ -32,6 +32,34 @@ function relayUrlForPage() {
 }
 
 const SAVE_KEY = 'ajedrez-guardada-v1';
+const ARCHIVE_KEY = 'ajedrez-archivo-v1';
+
+function newGameId() { return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+function loadArchive() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((r) => r && r.id && r.result) : [];
+  } catch (e) { return []; }
+}
+
+function resultLabel(rec) {
+  if (rec.result === 'draw') return 'Empate';
+  if (rec.mode === 'local') return rec.result === 'w' ? 'Ganan blancas' : 'Ganan negras';
+  return rec.myColor === rec.result ? 'Ganada' : 'Perdida';
+}
+
+function resultClass(rec) {
+  if (rec.result === 'draw') return 'draw';
+  if (rec.mode === 'local') return 'localwin';
+  return rec.myColor === rec.result ? 'win' : 'lose';
+}
+
+function recordModeLabel(rec) {
+  if (rec.mode === 'cpu') return 'CPU ' + (rec.difficulty === 'facil' ? 'Fácil' : rec.difficulty === 'dificil' ? 'Difícil' : 'Normal');
+  if (rec.mode === 'online') return 'Online';
+  return 'Local · 2 jugadores';
+}
 const PLAYER_KEY = 'ajedrez-player-id-v1';
 
 function getPlayerId() {
@@ -117,8 +145,15 @@ export default function App() {
   });
 
   const [savedGame, setSavedGame] = useState(loadSavedGame);
+  const [archive, setArchive] = useState(loadArchive);
+  const [showArchive, setShowArchive] = useState(false);
+  const [gameId, setGameId] = useState(newGameId);
   const peerRef = useRef(null);
   const playerIdRef = useRef(getPlayerId());
+  const gameIdRef = useRef(gameId);
+  gameIdRef.current = gameId;
+  const archivedRef = useRef(null);
+  const startedAtRef = useRef(Date.now());
   const connRef = useRef(null);
   const wsRef = useRef(null);
   const joinTimerRef = useRef(null);
@@ -187,8 +222,43 @@ export default function App() {
   }
 
   function resetBoard() {
+    const id = newGameId();
+    setGameId(id);
+    gameIdRef.current = id;
+    archivedRef.current = null;
+    startedAtRef.current = Date.now();
     dispatch({ type: 'RESET' });
     setSelected(null);
+  }
+
+  useEffect(() => {
+    try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive)); } catch (e) { /* noop */ }
+  }, [archive]);
+
+  // Al terminar una partida (mate o tablas), archivarla una sola vez.
+  useEffect(() => {
+    if (!terminal || archivedRef.current === gameId) return;
+    const result = check ? (game.turn === 'w' ? 'b' : 'w') : 'draw';
+    const signature = result + '|' + ui.history.join(' ');
+    archivedRef.current = gameId;
+    if (archive.some((r) => r.signature === signature)) return;
+    const record = {
+      id: gameId,
+      signature,
+      endedAt: new Date().toISOString(),
+      startedAt: new Date(startedAtRef.current).toISOString(),
+      mode: mode === 'cpu' ? 'cpu' : isOnline ? 'online' : 'local',
+      myColor: mode === 'cpu' ? 'w' : isOnline ? myColor : null,
+      difficulty: mode === 'cpu' ? difficulty : null,
+      result,
+      movesTotal: ui.history.length,
+      movesText: ui.history.join(' '),
+    };
+    setArchive((prev) => (prev.some((r) => r.id === gameId || r.signature === signature) ? prev : [...prev, record]));
+  }, [terminal, check, game, ui, gameId, mode, isOnline, myColor, difficulty, archive]);
+
+  function deleteRecord(id) {
+    setArchive((prev) => prev.filter((r) => r.id !== id));
   }
 
   function sendData(data) {
@@ -517,6 +587,11 @@ export default function App() {
           </div>
         ) : null}
         <p aria-live="polite">{onlineStatus}</p>
+        <div className="row">
+          <button type="button" onClick={() => setShowArchive((v) => !v)}>
+            {showArchive ? 'Ocultar partidas' : 'Partidas terminadas'} ({archive.length})
+          </button>
+        </div>
         {savedGame && ui.history.length === 0 ? (
           <div className="save-box">
             <span>
@@ -528,6 +603,31 @@ export default function App() {
           </div>
         ) : null}
       </section>
+
+      {showArchive ? (
+        <section className="archive" aria-label="Partidas terminadas">
+          <div className="archive-head">
+            <h2>Partidas terminadas</h2>
+            <button type="button" onClick={() => setShowArchive(false)}>Cerrar</button>
+          </div>
+          {archive.length === 0 ? (
+            <p className="hint">Aún no hay partidas terminadas. Cuando una partida acabe en mate o tablas, aparecerá aquí con su resultado.</p>
+          ) : (
+            <ol className="archive-list">
+              {[...archive].reverse().map((rec) => (
+                <li key={rec.id}>
+                  <span className={'result ' + resultClass(rec)}>{resultLabel(rec)}</span>
+                  <span className="meta">
+                    {recordModeLabel(rec)} · {rec.movesTotal} jugadas · {new Date(rec.endedAt).toLocaleString('es')}
+                  </span>
+                  <span className="movetext">{rec.movesText}</span>
+                  <button type="button" aria-label="Borrar partida" onClick={() => deleteRecord(rec.id)}>✕</button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      ) : null}
 
       <div className="captured" aria-label="Capturadas arriba">
         {flipped ? ui.capturedByWhite.join(' ') : ui.capturedByBlack.join(' ')}
