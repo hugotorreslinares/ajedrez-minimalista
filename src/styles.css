@@ -82,8 +82,10 @@ button { font: inherit; }
 
 .panel { border: 1px solid #111; padding: 12px; margin: 12px 0 16px; }
 .panel .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.panel button.diff-btn { background: transparent; color: #111; padding: 9px 14px; }
-.panel button.diff-btn.active { background: #111; color: #fff; }
+.diff-btn { font: inherit; font-size: 14px; padding: 8px 14px; border: 1px solid #111; border-radius: 999px; background: transparent; color: #111; cursor: pointer; }
+.diff-btn.active { background: #111; color: #fff; }
+.panel .diff-btn { background: transparent; color: #111; }
+.panel .diff-btn.active { background: #111; color: #fff; }
 .panel button { font: inherit; padding: 9px 12px; border: 1px solid #111; background: #111; color: #fff; border-radius: 999px; cursor: pointer; }
 .panel button:last-child { background: transparent; color: #111; }
 .panel input { flex: 1; min-width: 0; font: inherit; padding: 9px 12px; border: 1px solid #111; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.12em; }
@@ -92,8 +94,34 @@ button { font: inherit; }
 .room[hidden] { display: none; }
 .room strong { font-size: 26px; letter-spacing: 0.18em; }
 .room p { flex-basis: 100%; }
-.save-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; font-size: 14px; }
+.save-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; border: 1px solid #111; padding: 12px; margin-bottom: 12px; }
+.save-box button { font: inherit; padding: 7px 12px; border: 1px solid #111; border-radius: 999px; background: #111; color: #fff; cursor: pointer; }
+.save-box button + button { background: transparent; color: #111; }
 .save-box span { flex-basis: 100%; color: #111; }
+
+.tabs { display: flex; border: 1px solid #111; border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+.tabs button { flex: 1; border: 0; background: transparent; color: #111; padding: 10px 4px; cursor: pointer; font: inherit; }
+.tabs button.active { background: #111; color: #fff; }
+.tab-hint { color: #555; text-align: center; margin: 0 0 12px; font-size: 14px; }
+.panel .primary { width: 100%; padding: 12px; font-size: 16px; }
+.diff-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.or { text-align: center; color: #888; font-size: 13px; margin: 12px 0 8px; }
+.panel-status { color: #555; font-size: 14px; text-align: center; margin: 12px 0 2px; }
+.ghost-btn { border: 0; background: transparent; color: #333; text-decoration: underline; padding: 6px 4px; cursor: pointer; font: inherit; font-size: 14px; }
+.panel .ghost-btn { background: transparent; color: #333; border: 0; padding: 6px 4px; display: block; margin: 0 auto; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; border: 1px solid #111; padding: 8px 12px; margin: 12px 0; }
+.toolbar-status { font-size: 14px; color: #333; }
+.toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar-actions button { font: inherit; font-size: 14px; padding: 7px 12px; border: 1px solid #111; border-radius: 999px; background: #111; color: #fff; cursor: pointer; }
+.toolbar-actions .diff-btn { background: transparent; color: #111; }
+.toolbar-actions .diff-btn.active { background: #111; color: #fff; }
+.toolbar-actions .ghost-btn { border: 0; background: transparent; color: #333; text-decoration: underline; padding: 6px 2px; }
+
+.room-banner { border: 1px solid #111; padding: 12px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; text-align: center; }
+.room-banner span { flex-basis: 100%; color: #555; font-size: 14px; }
+.room-banner strong { font-size: 28px; letter-spacing: 0.18em; }
+.room-banner button { font: inherit; padding: 8px 14px; border: 1px solid #111; border-radius: 999px; background: #111; color: #fff; cursor: pointer; }
 
 .archive { border: 1px solid #111; padding: 12px; margin: 0 0 16px; }
 .archive-head { display: flex; align-items: center; justify-content: space-between; }
@@ -144,7 +172,13 @@ button { font: inherit; }
 .app:fullscreen .captured,
 .app.focus-mode .captured,
 .app:fullscreen .archive,
-.app.focus-mode .archive { display: none; }
+.app.focus-mode .archive,
+.app:fullscreen .toolbar,
+.app.focus-mode .toolbar,
+.app:fullscreen .room-banner,
+.app.focus-mode .room-banner,
+.app:fullscreen .save-box,
+.app.focus-mode .save-box { display: none; }
 .app:fullscreen .board,
 .app.focus-mode .board {
   width: min(100vw, 100vh);

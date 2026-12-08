@@ -129,11 +129,12 @@ export default function App() {
   const [ui, dispatch] = useReducer(reducer, null, initialUiState);
   const [selected, setSelected] = useState(null);
   const [flipped, setFlipped] = useState(false);
-  const [onlineStatus, setOnlineStatus] = useState('Crea una partida online o juega en este dispositivo.');
+  const [onlineStatus, setOnlineStatus] = useState('Elige cómo jugar.');
   const [roomCode, setRoomCode] = useState(null);
   const [myColor, setMyColor] = useState(null);
   const [isOnline, setIsOnline] = useState(false);
   const [mode, setMode] = useState('menu'); // 'menu' | 'local' | 'online' | 'cpu'
+  const [navTab, setNavTab] = useState('cpu'); // pestaña del menú: 'cpu' | 'online' | 'local'
   const [difficulty, setDifficulty] = useState('normal');
   const difficultyLabel = difficulty === 'facil' ? 'Fácil' : difficulty === 'dificil' ? 'Difícil' : 'Normal';
   const [nativeFs, setNativeFs] = useState(false);
@@ -488,7 +489,7 @@ export default function App() {
     setIsOnline(false);
     setMyColor(null);
     setRoomCode(null);
-    setOnlineStatus('Crea una partida online o juega en este dispositivo.');
+    setOnlineStatus('Elige cómo jugar.');
   }
 
   function handleSquare(r, c) {
@@ -552,64 +553,87 @@ export default function App() {
         <p id="status" aria-live="polite">{statusText}</p>
       </header>
 
-      <section className="panel" aria-label="Modo de juego">
-        {mode === 'menu' ? (
-          <>
-            <div className="row">
-              <button type="button" onClick={createGame}>Crear partida online</button>
-              <button type="button" onClick={playLocal}>En este dispositivo</button>
-            </div>
-            <div className="row">
-              {difficultyButtons}
-              <button type="button" onClick={startCpu}>Contra la computadora</button>
-            </div>
-            <div className="row">
-              <input
-                type="text" value={joinCode} maxLength={6} autoComplete="off" autoCapitalize="characters"
-                spellCheck={false} placeholder="Código (ej. K7P2QX)" aria-label="Código de partida"
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
-                onKeyDown={(e) => { if (e.key === 'Enter') joinGame(); }}
-              />
-              <button type="button" onClick={joinGame}>Unirse a partida</button>
-            </div>
-          </>
-        ) : (
-          <div className="row">
-            <button type="button" onClick={goToMenu}>
-              {mode === 'local' ? 'Jugar online' : mode === 'cpu' ? 'Menú principal' : 'Salir de partida online'}
-            </button>
-            {mode === 'cpu' ? difficultyButtons : mode === 'local' ? (
+      {mode === 'menu' ? (
+        <section className="panel" aria-label="Modo de juego">
+          <div className="tabs" role="tablist" aria-label="Modo de juego">
+            <button type="button" role="tab" aria-selected={navTab === 'cpu'} className={navTab === 'cpu' ? 'active' : ''} onClick={() => setNavTab('cpu')}>Computadora</button>
+            <button type="button" role="tab" aria-selected={navTab === 'online'} className={navTab === 'online' ? 'active' : ''} onClick={() => setNavTab('online')}>Online</button>
+            <button type="button" role="tab" aria-selected={navTab === 'local'} className={navTab === 'local' ? 'active' : ''} onClick={() => setNavTab('local')}>Local</button>
+          </div>
+
+          {navTab === 'cpu' ? (
+            <>
+              <p className="tab-hint">Juegas con blancas contra la computadora.</p>
+              <div className="diff-row">{difficultyButtons}</div>
+              <button type="button" className="primary" onClick={startCpu}>Jugar</button>
+            </>
+          ) : null}
+
+          {navTab === 'online' ? (
+            <>
+              <p className="tab-hint">Crea una partida y comparte el código, o únete con el de un amigo.</p>
+              <button type="button" className="primary" onClick={createGame}>Crear partida</button>
+              <p className="or">o únete con un código</p>
+              <div className="row">
+                <input
+                  type="text" value={joinCode} maxLength={6} autoComplete="off" autoCapitalize="characters"
+                  spellCheck={false} placeholder="Código (ej. K7P2QX)" aria-label="Código de partida"
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                  onKeyDown={(e) => { if (e.key === 'Enter') joinGame(); }}
+                />
+                <button type="button" onClick={joinGame}>Unirse</button>
+              </div>
+            </>
+          ) : null}
+
+          {navTab === 'local' ? (
+            <>
+              <p className="tab-hint">Dos jugadores en este dispositivo, pasando los turnos.</p>
+              <button type="button" className="primary" onClick={playLocal}>Empezar (2 jugadores)</button>
+            </>
+          ) : null}
+
+          <p className="panel-status" aria-live="polite">{onlineStatus}</p>
+          <button type="button" className="ghost-btn" onClick={() => setShowArchive((v) => !v)}>
+            {showArchive ? 'Ocultar partidas' : 'Partidas terminadas'} ({archive.length})
+          </button>
+        </section>
+      ) : (
+        <div className="toolbar">
+          <span className="toolbar-status" aria-live="polite">{onlineStatus}</span>
+          <div className="toolbar-actions">
+            {mode === 'cpu' ? difficultyButtons : null}
+            {mode === 'local' ? (
               <button type="button" onClick={toggleFullscreen}>
                 {nativeFs || focusMode ? 'Salir pantalla completa' : 'Pantalla completa'}
               </button>
             ) : null}
+            <button type="button" className="ghost-btn" onClick={() => setShowArchive((v) => !v)}>
+              Partidas ({archive.length})
+            </button>
+            <button type="button" onClick={goToMenu}>Menú</button>
           </div>
-        )}
-        {roomCode ? (
-          <div className="room">
-            <span>Tu código:</span>
-            <strong>{roomCode}</strong>
-            <button type="button" onClick={copyCode}>Copiar</button>
-            <p>Comparte este código con tu rival. Esperando rival…</p>
-          </div>
-        ) : null}
-        <p aria-live="polite">{onlineStatus}</p>
-        <div className="row">
-          <button type="button" onClick={() => setShowArchive((v) => !v)}>
-            {showArchive ? 'Ocultar partidas' : 'Partidas terminadas'} ({archive.length})
-          </button>
         </div>
-        {savedGame && ui.history.length === 0 ? (
-          <div className="save-box">
-            <span>
-              Partida guardada ({new Date(savedGame.savedAt).toLocaleString('es')})
-              {' '}— {savedGame.mode === 'online' ? 'online' : 'local'}.
-            </span>
-            <button type="button" onClick={continueSaved}>Continuar</button>
-            <button type="button" onClick={discardSaved}>Descartar</button>
-          </div>
-        ) : null}
-      </section>
+      )}
+
+      {mode === 'online' && roomCode ? (
+        <div className="room-banner">
+          <span>Comparte este código con tu rival:</span>
+          <strong>{roomCode}</strong>
+          <button type="button" onClick={copyCode}>Copiar</button>
+        </div>
+      ) : null}
+
+      {savedGame && ui.history.length === 0 ? (
+        <div className="save-box">
+          <span>
+            Partida guardada ({new Date(savedGame.savedAt).toLocaleString('es')})
+            {' '}— {savedGame.mode === 'cpu' ? 'contra la computadora' : savedGame.mode === 'online' ? 'online' : 'local'}.
+          </span>
+          <button type="button" onClick={continueSaved}>Continuar</button>
+          <button type="button" onClick={discardSaved}>Descartar</button>
+        </div>
+      ) : null}
 
       {showArchive ? (
         <section className="archive" aria-label="Partidas terminadas">
