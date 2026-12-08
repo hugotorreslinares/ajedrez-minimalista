@@ -229,6 +229,7 @@ export default function App() {
   const [savedGame, setSavedGame] = useState(loadSavedGame);
   const [archive, setArchive] = useState(loadArchive);
   const [showArchive, setShowArchive] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
   const [clocks, setClocks] = useState({ w: 0, b: 0 });
   const [showGameMenu, setShowGameMenu] = useState(false);
   const [gameId, setGameId] = useState(newGameId);
@@ -644,161 +645,156 @@ export default function App() {
   }
 
   return (
-    <main ref={appRef} className={'app' + (focusMode ? ' focus-mode' : '') + (mode !== 'menu' ? ' in-game' : '')}>
-      <header>
+    <main ref={appRef} className={'app' + (sidebarOpen ? ' sb-open' : '') + (focusMode ? ' focus-mode' : '')}>
+      <button type="button" className="menu-btn-mobile" aria-label="Abrir o cerrar menú" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)}>☰</button>
+
+      <aside className="sidebar">
+        <button type="button" className="menu-btn-desktop" aria-label="Contraer o expandir menú" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)}>☰</button>
         <h1>Ajedrez</h1>
-        <p id="status" aria-live="polite">{statusText}</p>
-      </header>
+        <p className="side-status" aria-live="polite">{statusText}</p>
 
-      {mode === 'menu' ? (
-        <section className="panel" aria-label="Modo de juego">
-          <div className="tabs" role="tablist" aria-label="Modo de juego">
-            <button type="button" role="tab" aria-selected={navTab === 'cpu'} className={navTab === 'cpu' ? 'active' : ''} onClick={() => setNavTab('cpu')}>Computadora</button>
-            <button type="button" role="tab" aria-selected={navTab === 'online'} className={navTab === 'online' ? 'active' : ''} onClick={() => setNavTab('online')}>Online</button>
-            <button type="button" role="tab" aria-selected={navTab === 'local'} className={navTab === 'local' ? 'active' : ''} onClick={() => setNavTab('local')}>Local</button>
-          </div>
-
-          {navTab === 'cpu' ? (
-            <>
-              <p className="tab-hint">Juegas con blancas contra la computadora.</p>
-              <div className="diff-row">{difficultyButtons}</div>
-              <button type="button" className="primary" onClick={startCpu}>Jugar</button>
-            </>
-          ) : null}
-
-          {navTab === 'online' ? (
-            <>
-              <p className="tab-hint">Crea una partida y comparte el código, o únete con el de un amigo.</p>
-              <button type="button" className="primary" onClick={createGame}>Crear partida</button>
-              <p className="or">o únete con un código</p>
-              <div className="row">
-                <input
-                  type="text" value={joinCode} maxLength={6} autoComplete="off" autoCapitalize="characters"
-                  spellCheck={false} placeholder="Código (ej. K7P2QX)" aria-label="Código de partida"
-                  onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
-                  onKeyDown={(e) => { if (e.key === 'Enter') joinGame(); }}
-                />
-                <button type="button" onClick={joinGame}>Unirse</button>
-              </div>
-            </>
-          ) : null}
-
-          {navTab === 'local' ? (
-            <>
-              <p className="tab-hint">Dos jugadores en este dispositivo, pasando los turnos.</p>
-              <button type="button" className="primary" onClick={playLocal}>Empezar (2 jugadores)</button>
-            </>
-          ) : null}
-
-          <p className="panel-status" aria-live="polite">{onlineStatus}</p>
-          <button type="button" className="ghost-btn" onClick={() => setShowArchive((v) => !v)}>
-            {showArchive ? 'Ocultar partidas' : 'Partidas terminadas'} ({archive.length})
-          </button>
-        </section>
-      ) : (
-        <div className="clockbar" aria-label="Reloj de la partida">
-          <span className={'clock' + (game.turn === 'w' && !terminal ? ' active' : '')}>♔ {formatClock(clocks.w)}</span>
-          <span className="clock-status" aria-live="polite">{onlineStatus}</span>
-          <span className={'clock' + (game.turn === 'b' && !terminal ? ' active' : '')}>{formatClock(clocks.b)} ♚</span>
-        </div>
-      )}
-
-      {mode !== 'menu' && showGameMenu ? (
-        <div className="game-menu">
-          <button type="button" onClick={() => { handleReset(); setShowGameMenu(false); }}>Nueva partida</button>
-          <button type="button" onClick={() => setFlipped((f) => !f)}>Girar tablero</button>
-          {mode === 'local' ? (
-            <button type="button" onClick={toggleFullscreen}>
-              {nativeFs || focusMode ? 'Salir pantalla completa' : 'Pantalla completa'}
-            </button>
-          ) : null}
-          {mode === 'cpu' ? (
-            <div className="game-menu-diff">
-              <span>Dificultad:</span>
-              {difficultyButtons}
+        {mode !== 'menu' ? (
+          <>
+            <div className="clocks" aria-label="Reloj de la partida">
+              <div className={'clockrow' + (game.turn === 'w' && !terminal ? ' active' : '')}><span>♔</span><span>{formatClock(clocks.w)}</span></div>
+              <div className={'clockrow' + (game.turn === 'b' && !terminal ? ' active' : '')}><span>♚</span><span>{formatClock(clocks.b)}</span></div>
             </div>
-          ) : null}
-          <button type="button" onClick={() => { setShowArchive((v) => !v); setShowGameMenu(false); }}>
-            Partidas terminadas ({archive.length})
-          </button>
-          <button type="button" onClick={goToMenu}>Menú principal</button>
-        </div>
-      ) : null}
+            <p className="side-substatus" aria-live="polite">{onlineStatus}</p>
+          </>
+        ) : null}
 
-      {mode === 'online' && roomCode ? (
-        <div className="room-banner">
-          <span>Comparte este código con tu rival:</span>
-          <strong>{roomCode}</strong>
-          <button type="button" onClick={copyCode}>Copiar</button>
-        </div>
-      ) : null}
+        {mode === 'menu' ? (
+          <>
+            <nav className="side-nav" aria-label="Modo de juego">
+              <button type="button" className={navTab === 'cpu' ? 'active' : ''} aria-pressed={navTab === 'cpu'} onClick={() => setNavTab('cpu')}><span className="ic">⚙</span><span className="label">Computadora</span></button>
+              <button type="button" className={navTab === 'online' ? 'active' : ''} aria-pressed={navTab === 'online'} onClick={() => setNavTab('online')}><span className="ic">◎</span><span className="label">Online</span></button>
+              <button type="button" className={navTab === 'local' ? 'active' : ''} aria-pressed={navTab === 'local'} onClick={() => setNavTab('local')}><span className="ic">♟</span><span className="label">Local</span></button>
+            </nav>
 
-      {savedGame && ui.history.length === 0 ? (
-        <div className="save-box">
-          <span>
-            Partida guardada ({new Date(savedGame.savedAt).toLocaleString('es')})
-            {' '}— {savedGame.mode === 'cpu' ? 'contra la computadora' : savedGame.mode === 'online' ? 'online' : 'local'}.
-          </span>
-          <button type="button" onClick={continueSaved}>Continuar</button>
-          <button type="button" onClick={discardSaved}>Descartar</button>
-        </div>
-      ) : null}
+            {navTab === 'cpu' ? (
+              <div className="side-section">
+                <p className="tab-hint">Juegas con blancas.</p>
+                <div className="diff-row">{difficultyButtons}</div>
+                <button type="button" className="primary" onClick={startCpu}>Jugar</button>
+              </div>
+            ) : null}
 
-      {showArchive ? (
-        <section className="archive" aria-label="Partidas terminadas">
-          <div className="archive-head">
-            <h2>Partidas terminadas</h2>
-            <button type="button" onClick={() => setShowArchive(false)}>Cerrar</button>
+            {navTab === 'online' ? (
+              <div className="side-section">
+                <p className="tab-hint">Crea una partida y comparte el código, o únete con el de un amigo.</p>
+                <button type="button" className="primary" onClick={createGame}>Crear partida</button>
+                <p className="or">o únete con un código</p>
+                <div className="row">
+                  <input
+                    type="text" value={joinCode} maxLength={6} autoComplete="off" autoCapitalize="characters"
+                    spellCheck={false} placeholder="Código" aria-label="Código de partida"
+                    onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                    onKeyDown={(e) => { if (e.key === 'Enter') joinGame(); }}
+                  />
+                  <button type="button" onClick={joinGame}>Unirse</button>
+                </div>
+              </div>
+            ) : null}
+
+            {navTab === 'local' ? (
+              <div className="side-section">
+                <p className="tab-hint">Dos jugadores en este dispositivo, por turnos.</p>
+                <button type="button" className="primary" onClick={playLocal}>Empezar (2 jugadores)</button>
+              </div>
+            ) : null}
+
+            <p className="panel-status" aria-live="polite">{onlineStatus}</p>
+          </>
+        ) : (
+          <nav className="side-nav" aria-label="Opciones de la partida">
+            <button type="button" onClick={handleReset}><span className="ic">↺</span><span className="label">Nueva partida</span></button>
+            <button type="button" onClick={() => setFlipped((f) => !f)}><span className="ic">⇕</span><span className="label">Girar tablero</span></button>
+            {mode === 'local' ? (
+              <button type="button" onClick={toggleFullscreen}><span className="ic">⛶</span><span className="label">{nativeFs || focusMode ? 'Salir pantalla completa' : 'Pantalla completa'}</span></button>
+            ) : null}
+            {mode === 'cpu' ? (
+              <div className="side-group">
+                <span className="label side-label">Dificultad</span>
+                <div className="diff-row">{difficultyButtons}</div>
+              </div>
+            ) : null}
+            <button type="button" aria-pressed={showArchive} onClick={() => setShowArchive((v) => !v)}><span className="ic">▤</span><span className="label">Partidas ({archive.length})</span></button>
+            <button type="button" onClick={goToMenu}><span className="ic">☰</span><span className="label">Menú principal</span></button>
+          </nav>
+        )}
+
+        {mode === 'online' && roomCode ? (
+          <div className="side-section room-code-box">
+            <span className="label side-label">Código para tu rival</span>
+            <strong>{roomCode}</strong>
+            <button type="button" onClick={copyCode}>Copiar</button>
           </div>
-          {archive.length === 0 ? (
-            <p className="hint">Aún no hay partidas terminadas. Cuando una partida acabe en mate o tablas, aparecerá aquí con su resultado.</p>
-          ) : (
-            <ol className="archive-list">
-              {[...archive].reverse().map((rec) => (
-                <li key={rec.id}>
-                  <span className={'result ' + resultClass(rec)}>{resultLabel(rec)}</span>
-                  <span className="meta">
-                    {recordModeLabel(rec)} · {rec.movesTotal} jugadas · {new Date(rec.endedAt).toLocaleString('es')}
-                  </span>
-                  <span className="movetext">{rec.movesText}</span>
-                  <button type="button" aria-label="Borrar partida" onClick={() => deleteRecord(rec.id)}>✕</button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      ) : null}
+        ) : null}
 
-      <div className="captured" aria-label="Capturadas arriba">
-        {renderCaptured(flipped ? ui.capturedByWhite : ui.capturedByBlack)}
-      </div>
-      <div className="board" role="grid" aria-label="Tablero de ajedrez">
-        {rows.map((r) => cols.map((c) => {
-          const piece = game.board[r][c];
-          const moveTo = selectedMoves.find((m) => m.to.r === r && m.to.c === c);
-          let className = 'square ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
-          if (selected && selected.r === r && selected.c === c) className += ' selected';
-          if (moveTo) className += capturedPiece(game, moveTo) ? ' capture' : ' legal';
-          if (check && kingPos && kingPos.r === r && kingPos.c === c) className += ' in-check';
-          return (
-            <button
-              key={sqName(r, c)} type="button" className={className} aria-label={sqName(r, c)}
-              onClick={() => handleSquare(r, c)}
-            >
-              {piece ? <PieceIcon piece={piece} /> : null}
-            </button>
-          );
-        }))}
-      </div>
-      <div className="captured" aria-label="Capturadas abajo">
-        {renderCaptured(flipped ? ui.capturedByBlack : ui.capturedByWhite)}
-      </div>
+        {savedGame && ui.history.length === 0 ? (
+          <div className="save-box">
+            <span>
+              Guardada ({new Date(savedGame.savedAt).toLocaleString('es')})
+              {' '}— {savedGame.mode === 'cpu' ? 'computadora' : savedGame.mode === 'online' ? 'online' : 'local'}.
+            </span>
+            <button type="button" onClick={continueSaved}>Continuar</button>
+            <button type="button" onClick={discardSaved}>Descartar</button>
+          </div>
+        ) : null}
 
+        {ui.capturedByWhite.length > 0 || ui.capturedByBlack.length > 0 ? (
+          <div className="captured-box">
+            <div><span className="label">Captura ♔: </span>{renderCaptured(ui.capturedByWhite)}</div>
+            <div><span className="label">Captura ♚: </span>{renderCaptured(ui.capturedByBlack)}</div>
+          </div>
+        ) : null}
 
-      <ol className="history" aria-label="Movimientos">{historyRows}</ol>
-      {mode !== 'menu' ? (
-        <button type="button" className="menu-btn" aria-expanded={showGameMenu} aria-label="Menú de la partida" onClick={() => setShowGameMenu((v) => !v)}>☰ Menú</button>
-      ) : null}
+        {showArchive ? (
+          <section className="archive" aria-label="Partidas terminadas">
+            <div className="archive-head">
+              <h2>Partidas terminadas</h2>
+              <button type="button" onClick={() => setShowArchive(false)}>Cerrar</button>
+            </div>
+            {archive.length === 0 ? (
+              <p className="tab-hint">Aún no hay partidas terminadas.</p>
+            ) : (
+              <ol className="archive-list">
+                {[...archive].reverse().map((rec) => (
+                  <li key={rec.id}>
+                    <span className={'result ' + resultClass(rec)}>{resultLabel(rec)}</span>
+                    <span className="meta">{recordModeLabel(rec)} · {rec.movesTotal} jugadas · {new Date(rec.endedAt).toLocaleString('es')}</span>
+                    <span className="movetext">{rec.movesText}</span>
+                    <button type="button" aria-label="Borrar partida" onClick={() => deleteRecord(rec.id)}>✕</button>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        ) : null}
+      </aside>
+
+      <section className="board-area">
+        <div className="board" role="grid" aria-label="Tablero de ajedrez">
+          {rows.map((r) => cols.map((c) => {
+            const piece = game.board[r][c];
+            const moveTo = selectedMoves.find((m) => m.to.r === r && m.to.c === c);
+            let className = 'square ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+            if (selected && selected.r === r && selected.c === c) className += ' selected';
+            if (moveTo) className += capturedPiece(game, moveTo) ? ' capture' : ' legal';
+            if (check && kingPos && kingPos.r === r && kingPos.c === c) className += ' in-check';
+            return (
+              <button
+                key={sqName(r, c)} type="button" className={className} aria-label={sqName(r, c)}
+                onClick={() => handleSquare(r, c)}
+              >
+                {piece ? <PieceIcon piece={piece} /> : null}
+              </button>
+            );
+          }))}
+        </div>
+        <ol className="history" aria-label="Movimientos">{historyRows}</ol>
+      </section>
+
       <button type="button" className="fs-exit" onClick={exitFullscreen} aria-label="Salir pantalla completa">✕</button>
     </main>
   );
