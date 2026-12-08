@@ -5,7 +5,83 @@ import {
   inCheck, notation, capturedPiece, sqName, findKing, findBestMove,
 } from './engine.js';
 
-const PIECE_GLYPH = (p) => (p ? GLYPH[p.color + p.type] : '');
+// Piezas SVG con relleno explícito: blancas rellenas de blanco con borde negro.
+function PieceIcon({ piece }) {
+  if (!piece) return null;
+  const fill = piece.color === 'w' ? '#fff' : '#111';
+  const contrast = piece.color === 'w' ? '#111' : '#fff';
+  const s = { fill, stroke: '#111', strokeWidth: 5, strokeLinejoin: 'round', strokeLinecap: 'round' };
+  const base = <path d="M20 88 H80 L74 76 H26 Z" {...s} />;
+  let body = null;
+  if (piece.type === 'p') {
+    body = (
+      <>
+        <circle cx="50" cy="30" r="14" {...s} />
+        <path d="M34 78 C34 58 42 50 50 50 C58 50 66 58 66 78 Z" {...s} />
+        <rect x="30" y="48" width="40" height="9" rx="4" {...s} />
+      </>
+    );
+  } else if (piece.type === 'r') {
+    body = <path d="M28 36 V16 H40 V28 H46 V16 H54 V28 H60 V16 H72 V36 H65 L61 76 H39 L35 36 Z" {...s} />;
+  } else if (piece.type === 'n') {
+    body = (
+      <>
+        <path d="M28 76 V60 C28 47 36 39 44 33 L37 20 L49 26 C59 19 71 26 75 39 L79 53 L66 55 C64 46 58 44 54 49 L59 62 L63 76 Z" {...s} />
+        <circle cx="54" cy="36" r="3.5" fill={contrast} stroke="none" />
+      </>
+    );
+  } else if (piece.type === 'b') {
+    body = (
+      <>
+        <circle cx="50" cy="15" r="6" {...s} />
+        <path d="M50 22 C62 34 68 44 68 56 C68 66 60 70 50 70 C40 70 32 66 32 56 C32 44 38 34 50 22 Z" {...s} />
+        <path d="M43 49 L57 61" stroke={contrast} strokeWidth="7" fill="none" strokeLinecap="round" />
+        <rect x="30" y="68" width="40" height="9" rx="4" {...s} />
+      </>
+    );
+  } else if (piece.type === 'q') {
+    body = (
+      <>
+        <circle cx="21" cy="25" r="6" {...s} />
+        <circle cx="50" cy="19" r="6" {...s} />
+        <circle cx="79" cy="25" r="6" {...s} />
+        <path d="M24 68 L20 30 L38 49 L50 27 L62 49 L80 30 L76 68 Z" {...s} />
+        <path d="M33 68 H67 L63 78 H37 Z" {...s} />
+        <circle cx="50" cy="59" r="4" fill={contrast} stroke="none" />
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <path d="M46 10 H54 V20 H64 V28 H54 V37 H46 V28 H36 V20 H46 Z" {...s} />
+        <path d="M28 70 L34 41 L44 54 L50 39 L56 54 L66 41 L72 70 Z" {...s} />
+        <rect x="29" y="69" width="42" height="8" rx="3" {...s} />
+      </>
+    );
+  }
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      {body}
+      {base}
+    </svg>
+  );
+}
+
+function renderCaptured(list) {
+  const types = ['k', 'q', 'r', 'b', 'n', 'p'];
+  const whiteGlyphs = [GLYPH.wk, GLYPH.wq, GLYPH.wr, GLYPH.wb, GLYPH.wn, GLYPH.wp];
+  const blackGlyphs = [GLYPH.bk, GLYPH.bq, GLYPH.br, GLYPH.bb, GLYPH.bn, GLYPH.bp];
+  return list.map((item, i) => {
+    if (typeof item === 'string') {
+      const wi = whiteGlyphs.indexOf(item);
+      const bi = blackGlyphs.indexOf(item);
+      if (wi >= 0) return <span key={i}><PieceIcon piece={{ type: types[wi], color: 'w' }} /></span>;
+      if (bi >= 0) return <span key={i}><PieceIcon piece={{ type: types[bi], color: 'b' }} /></span>;
+      return <span key={i}>{item}</span>;
+    }
+    return <span key={i}><PieceIcon piece={item} /></span>;
+  });
+}
 const PEER_PREFIX = 'ajedrez-minimalista-v1-';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ICE_CONFIG = {
@@ -99,13 +175,12 @@ function initialUiState() {
 
 function applyToUi(state, move) {
   const captured = capturedPiece(state.game, move);
-  const glyph = PIECE_GLYPH(captured);
   return {
     game: applyMove(state.game, move),
     history: [...state.history, notation(state.game, move)],
     coords: [...state.coords, { from: { r: move.from.r, c: move.from.c }, to: { r: move.to.r, c: move.to.c } }],
-    capturedByWhite: captured && state.game.turn === 'w' ? [...state.capturedByWhite, glyph] : state.capturedByWhite,
-    capturedByBlack: captured && state.game.turn === 'b' ? [...state.capturedByBlack, glyph] : state.capturedByBlack,
+    capturedByWhite: captured && state.game.turn === 'w' ? [...state.capturedByWhite, captured] : state.capturedByWhite,
+    capturedByBlack: captured && state.game.turn === 'b' ? [...state.capturedByBlack, captured] : state.capturedByBlack,
   };
 }
 
@@ -661,7 +736,7 @@ export default function App() {
       ) : null}
 
       <div className="captured" aria-label="Capturadas arriba">
-        {flipped ? ui.capturedByWhite.join(' ') : ui.capturedByBlack.join(' ')}
+        {renderCaptured(flipped ? ui.capturedByWhite : ui.capturedByBlack)}
       </div>
       <div className="board" role="grid" aria-label="Tablero de ajedrez">
         {rows.map((r) => cols.map((c) => {
@@ -676,13 +751,13 @@ export default function App() {
               key={sqName(r, c)} type="button" className={className} aria-label={sqName(r, c)}
               onClick={() => handleSquare(r, c)}
             >
-              {PIECE_GLYPH(piece)}
+              {piece ? <PieceIcon piece={piece} /> : null}
             </button>
           );
         }))}
       </div>
       <div className="captured" aria-label="Capturadas abajo">
-        {flipped ? ui.capturedByBlack.join(' ') : ui.capturedByWhite.join(' ')}
+        {renderCaptured(flipped ? ui.capturedByBlack : ui.capturedByWhite)}
       </div>
 
       <div className="controls">

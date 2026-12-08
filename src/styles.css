@@ -56,6 +56,9 @@ h1 { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -0.02em; }
   border-radius: 50%;
 }
 .square.in-check { box-shadow: inset 0 0 0 4px #b00020; }
+.square svg { width: 80%; height: 80%; pointer-events: none; }
+.captured span { margin-right: 2px; }
+.captured svg { width: 22px; height: 22px; vertical-align: -5px; }
 .square:focus-visible { outline: 3px solid #111; outline-offset: -3px; }
 
 .controls { display: flex; gap: 8px; margin: 16px 0; }
