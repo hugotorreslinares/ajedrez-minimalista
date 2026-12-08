@@ -523,12 +523,19 @@ export default function App() {
 
   const rows = Array.from({ length: 8 }, (_, i) => (flipped ? 7 - i : i));
   const cols = rows;
-  const difficultySelect = (
-    <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} aria-label="Dificultad de la computadora">
-      <option value="facil">Fácil</option>
-      <option value="normal">Normal</option>
-      <option value="dificil">Difícil</option>
-    </select>
+  const difficultyButtons = (
+    <>
+      {['facil', 'normal', 'dificil'].map((level) => (
+        <button
+          key={level} type="button"
+          className={'diff-btn' + (difficulty === level ? ' active' : '')}
+          aria-pressed={difficulty === level}
+          onClick={() => setDifficulty(level)}
+        >
+          {level === 'facil' ? 'Fácil' : level === 'dificil' ? 'Difícil' : 'Normal'}
+        </button>
+      ))}
+    </>
   );
 
   const historyRows = [];
@@ -553,7 +560,7 @@ export default function App() {
               <button type="button" onClick={playLocal}>En este dispositivo</button>
             </div>
             <div className="row">
-              {difficultySelect}
+              {difficultyButtons}
               <button type="button" onClick={startCpu}>Contra la computadora</button>
             </div>
             <div className="row">
@@ -571,7 +578,7 @@ export default function App() {
             <button type="button" onClick={goToMenu}>
               {mode === 'local' ? 'Jugar online' : mode === 'cpu' ? 'Menú principal' : 'Salir de partida online'}
             </button>
-            {mode === 'cpu' ? difficultySelect : mode === 'local' ? (
+            {mode === 'cpu' ? difficultyButtons : mode === 'local' ? (
               <button type="button" onClick={toggleFullscreen}>
                 {nativeFs || focusMode ? 'Salir pantalla completa' : 'Pantalla completa'}
               </button>
