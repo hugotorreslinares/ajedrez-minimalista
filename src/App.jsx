@@ -1,0 +1,380 @@
+import React, { useEffect, useReducer, useRef, useState } from 'react';
+import Peer from 'peerjs';
+import {
+  GLYPH, initialState, legalMoves, allLegalMoves, applyMove,
+  inCheck, notation, capturedPiece, sqName, findKing,
+} from './engine.js';
+
+const PIECE_GLYPH = (p) => (p ? GLYPH[p.color + p.type] : '');
+const PEER_PREFIX = 'ajedrez-minimalista-v1-';
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ICE_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+  ],
+};
+
+function genCode() {
+  let code = '';
+  for (let i = 0; i < 6; i++) code += CODE_ALPHABET.charAt(Math.floor(Math.random() * CODE_ALPHABET.length));
+  return code;
+}
+
+const ENV_RELAY_URL = (import.meta.env && import.meta.env.VITE_RELAY_URL) || null;
+function relayUrlForPage() {
+  if (ENV_RELAY_URL) return ENV_RELAY_URL;
+  if (typeof window !== 'undefined' && window.location.port === '3000') {
+    return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + window.location.host + '/ws';
+  }
+  return null;
+}
+
+function findMove(game, from, to) {
+  return legalMoves(game, from.r, from.c).find((m) => m.to.r === to.r && m.to.c === to.c) || null;
+}
+
+function initialUiState() {
+  return { game: initialState(), history: [], coords: [], capturedByWhite: [], capturedByBlack: [] };
+}
+
+function applyToUi(state, move) {
+  const captured = capturedPiece(state.game, move);
+  const glyph = PIECE_GLYPH(captured);
+  return {
+    game: applyMove(state.game, move),
+    history: [...state.history, notation(state.game, move)],
+    coords: [...state.coords, { from: { r: move.from.r, c: move.from.c }, to: { r: move.to.r, c: move.to.c } }],
+    capturedByWhite: captured && state.game.turn === 'w' ? [...state.capturedByWhite, glyph] : state.capturedByWhite,
+    capturedByBlack: captured && state.game.turn === 'b' ? [...state.capturedByBlack, glyph] : state.capturedByBlack,
+  };
+}
+
+function reducer(state, action) {
+  if (action.type === 'RESET') return initialUiState();
+  if (action.type === 'APPLY') return applyToUi(state, action.move);
+  if (action.type === 'REBUILD') {
+    let next = initialUiState();
+    for (const coord of action.coords) {
+      const move = findMove(next.game, coord.from, coord.to);
+      if (!move) break;
+      next = applyToUi(next, move);
+    }
+    return next;
+  }
+  return state;
+}
+
+export default function App() {
+  const [ui, dispatch] = useReducer(reducer, null, initialUiState);
+  const [selected, setSelected] = useState(null);
+  const [flipped, setFlipped] = useState(false);
+  const [onlineStatus, setOnlineStatus] = useState('Crea una partida online o juega en este dispositivo.');
+  const [roomCode, setRoomCode] = useState(null);
+  const [myColor, setMyColor] = useState(null);
+  const [isOnline, setIsOnline] = useState(false);
+  const [joinCode, setJoinCode] = useState(() => {
+    try { return (new URLSearchParams(window.location.search).get('code') || '').toUpperCase().slice(0, 6); }
+    catch (e) { return ''; }
+  });
+
+  const peerRef = useRef(null);
+  const connRef = useRef(null);
+  const wsRef = useRef(null);
+  const joinTimerRef = useRef(null);
+  const uiRef = useRef(ui);
+  uiRef.current = ui;
+  const onlineRef = useRef(isOnline);
+  onlineRef.current = isOnline;
+  const myColorRef = useRef(myColor);
+  myColorRef.current = myColor;
+
+  const game = ui.game;
+  const selectedMoves = selected ? legalMoves(game, selected.r, selected.c) : [];
+  const turnMoves = allLegalMoves(game, game.turn);
+  const terminal = turnMoves.length === 0;
+  const check = inCheck(game.board, game.turn);
+  const kingPos = findKing(game.board, game.turn);
+
+  let statusText;
+  if (terminal && check) statusText = 'Jaque mate. Gana: ' + (game.turn === 'w' ? 'negras' : 'blancas');
+  else if (terminal) statusText = 'Tablas por ahogado';
+  else statusText = 'Turno: ' + (game.turn === 'w' ? 'blancas' : 'negras') + (check ? ' (jaque)' : '');
+
+  useEffect(() => {
+    return () => {
+      if (joinTimerRef.current) clearTimeout(joinTimerRef.current);
+      try { if (peerRef.current) peerRef.current.destroy(); } catch (e) { /* ya cerrado */ }
+    };
+  }, []);
+
+  function resetBoard() {
+    dispatch({ type: 'RESET' });
+    setSelected(null);
+  }
+
+  function sendData(data) {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify({ action: 'relay', data })); } catch (e) { /* sin conexión */ } return; }
+    const conn = connRef.current;
+    if (conn && conn.open) { try { conn.send(data); } catch (e) { /* sin conexión */ } }
+  }
+
+  function doMove(move) {
+    const coords = { from: { r: move.from.r, c: move.from.c }, to: { r: move.to.r, c: move.to.c } };
+    dispatch({ type: 'APPLY', move });
+    setSelected(null);
+    if (onlineRef.current) sendData({ type: 'move', move: coords });
+  }
+
+  function startOnlineGame(color) {
+    resetBoard();
+    setMyColor(color);
+    setIsOnline(true);
+    setFlipped(color === 'b');
+    setRoomCode(null);
+    setOnlineStatus('Partida iniciada. Eres ' + (color === 'w' ? 'blancas' : 'negras') + '. ' + (color === 'w' ? 'Tu turno.' : 'Espera su turno.'));
+  }
+
+  function onPeerData(data) {
+    if (!data || !data.type) return;
+    if (data.type === 'start') {
+      startOnlineGame(data.color || 'b');
+    } else if (data.type === 'move' && data.move) {
+      const move = findMove(uiRef.current.game, data.move.from, data.move.to);
+      if (move) { dispatch({ type: 'APPLY', move }); setSelected(null); }
+      else { sendData({ type: 'resync-request' }); setOnlineStatus('Movimiento rival no calzó. Sincronizando partida…'); }
+    } else if (data.type === 'resync-request') {
+      sendData({ type: 'moves', moves: uiRef.current.coords });
+    } else if (data.type === 'moves' && data.moves) {
+      dispatch({ type: 'REBUILD', coords: data.moves });
+      setSelected(null);
+      setOnlineStatus('Partida sincronizada.');
+    } else if (data.type === 'reset') {
+      resetBoard();
+      setOnlineStatus('Tu rival inició una nueva partida. Eres ' + (myColorRef.current === 'w' ? 'blancas.' : 'negras.'));
+    }
+  }
+
+  function bindConnection(conn) {
+    connRef.current = conn;
+    conn.on('data', onPeerData);
+    conn.on('close', () => { setOnlineStatus('Rival desconectado. La partida queda en pausa.'); });
+    conn.on('error', () => { setOnlineStatus('Error de conexión con tu rival.'); });
+  }
+
+  function relayMessageHandler(event, code) {
+    let msg = null;
+    try { msg = JSON.parse(event.data); } catch (e) { return; }
+    if (msg.action === 'created') {
+      setRoomCode(code);
+      setOnlineStatus('Esperando rival. Comparte el código ' + code + '.');
+      try { window.history.replaceState(null, '', '?code=' + code); } catch (e) { /* file:// */ }
+    } else if (msg.action === 'joined') {
+      setOnlineStatus('Conectado. Esperando inicio de tu rival…');
+    } else if (msg.action === 'peer-joined') {
+      startOnlineGame('w');
+      sendData({ type: 'start', color: 'b' });
+    } else if (msg.action === 'relay') {
+      onPeerData(msg.data);
+    } else if (msg.action === 'peer-left') {
+      setOnlineStatus('Rival desconectado. La partida queda en pausa.');
+    } else if (msg.action === 'error') {
+      setOnlineStatus(msg.message || 'Error de conexión.');
+    }
+  }
+
+  function openRelay(url, code, isHost) {
+    const ws = new WebSocket(url);
+    wsRef.current = ws;
+    ws.onopen = () => { ws.send(JSON.stringify({ action: isHost ? 'create' : 'join', code })); };
+    ws.onmessage = (event) => relayMessageHandler(event, code);
+    ws.onerror = () => { setOnlineStatus('Error conectando al servidor de partidas.'); };
+    ws.onclose = () => { if (onlineRef.current) setOnlineStatus('Rival desconectado. La partida queda en pausa.'); };
+  }
+
+  function cleanupPeer() {
+    if (joinTimerRef.current) { clearTimeout(joinTimerRef.current); joinTimerRef.current = null; }
+    try { if (connRef.current) connRef.current.close(); } catch (e) { /* ya cerrado */ }
+    try { if (peerRef.current) peerRef.current.destroy(); } catch (e) { /* ya cerrado */ }
+    peerRef.current = null;
+    connRef.current = null;
+    try { if (wsRef.current) wsRef.current.close(); } catch (e) { /* ya cerrado */ }
+    wsRef.current = null;
+  }
+
+  function createGame() {
+    cleanupPeer();
+    const code = genCode();
+    setIsOnline(false);
+    setMyColor('w');
+    resetBoard();
+    setOnlineStatus('Creando partida…');
+    const relay = relayUrlForPage();
+    if (relay) { openRelay(relay, code, true); return; }
+    const peer = new Peer(PEER_PREFIX + code, { config: ICE_CONFIG });
+    peerRef.current = peer;
+    peer.on('open', () => {
+      setRoomCode(code);
+      setOnlineStatus('Esperando rival. Comparte el código ' + code + '.');
+      try { window.history.replaceState(null, '', '?code=' + code); } catch (e) { /* file:// */ }
+    });
+    peer.on('connection', (conn) => {
+      if (connRef.current && connRef.current.open) { try { conn.close(); } catch (e) { /* noop */ } return; }
+      bindConnection(conn);
+      let started = false;
+      conn.on('open', () => {
+        if (started) return;
+        started = true;
+        startOnlineGame('w');
+        sendData({ type: 'start', color: 'b' });
+      });
+      setOnlineStatus('Rival conectando…');
+    });
+    peer.on('error', (err) => {
+      if (err && err.type === 'unavailable-id') setOnlineStatus('Ese código ya está en uso. Crea otra partida.');
+      else setOnlineStatus('Error de red (' + (err && err.type ? err.type : 'PeerJS') + '). Intenta de nuevo.');
+    });
+  }
+
+  function joinGame() {
+    const code = joinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 6) { setOnlineStatus('Ingresa un código de 6 caracteres.'); return; }
+    cleanupPeer();
+    setIsOnline(false);
+    setMyColor('b');
+    setOnlineStatus('Conectando con la partida ' + code + '…');
+    const relay = relayUrlForPage();
+    if (relay) { openRelay(relay, code, false); return; }
+    const peer = new Peer(undefined, { config: ICE_CONFIG });
+    peerRef.current = peer;
+    peer.on('open', () => {
+      const conn = peer.connect(PEER_PREFIX + code, { reliable: true, config: ICE_CONFIG });
+      bindConnection(conn);
+      joinTimerRef.current = setTimeout(() => {
+        if (!onlineRef.current) setOnlineStatus('No se encontró la partida ' + code + '. Revisa el código e intenta de nuevo.');
+      }, 10000);
+      conn.on('open', () => { setOnlineStatus('Conectado. Esperando inicio de tu rival…'); });
+    });
+    peer.on('error', (err) => {
+      if (err && err.type === 'peer-unavailable') setOnlineStatus('Código no encontrado. Revisa el código e intenta de nuevo.');
+      else setOnlineStatus('Error de red (' + (err && err.type ? err.type : 'PeerJS') + '). Intenta de nuevo.');
+    });
+  }
+
+  function playLocal() {
+    cleanupPeer();
+    setIsOnline(false);
+    setMyColor(null);
+    setFlipped(false);
+    setRoomCode(null);
+    resetBoard();
+    setOnlineStatus('Modo local: dos jugadores en este dispositivo.');
+  }
+
+  function handleSquare(r, c) {
+    if (terminal) return;
+    if (isOnline) {
+      const wsOpen = wsRef.current && wsRef.current.readyState === 1;
+      if (!wsOpen && (!connRef.current || !connRef.current.open)) { setOnlineStatus('Esperando conexión con tu rival…'); return; }
+      if (game.turn !== myColor) return;
+    }
+    const move = selectedMoves.find((m) => m.to.r === r && m.to.c === c);
+    if (move) { doMove(move); return; }
+    const piece = game.board[r][c];
+    if (piece && piece.color === game.turn && (!isOnline || piece.color === myColor)) setSelected({ r, c });
+    else setSelected(null);
+  }
+
+  function handleReset() {
+    resetBoard();
+    if (isOnline) {
+      sendData({ type: 'reset' });
+      setOnlineStatus('Nueva partida. Eres ' + (myColor === 'w' ? 'blancas.' : 'negras.'));
+    }
+  }
+
+  function copyCode() {
+    if (!roomCode) return;
+    const done = () => setOnlineStatus('Código copiado: ' + roomCode);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(roomCode).then(done, done);
+    else done();
+  }
+
+  const rows = Array.from({ length: 8 }, (_, i) => (flipped ? 7 - i : i));
+  const cols = rows;
+  const historyRows = [];
+  for (let i = 0; i < ui.history.length; i += 2) {
+    historyRows.push(
+      <li key={i}>{ui.history[i]}{ui.history[i + 1] ? ' ' + ui.history[i + 1] : ''}</li>,
+    );
+  }
+
+  return (
+    <main className="app">
+      <header>
+        <h1>Ajedrez</h1>
+        <p id="status" aria-live="polite">{statusText}</p>
+      </header>
+
+      <section className="panel" aria-label="Modo de juego">
+        <div className="row">
+          <button type="button" onClick={createGame}>Crear partida online</button>
+          <button type="button" onClick={playLocal}>En este dispositivo</button>
+        </div>
+        <div className="row">
+          <input
+            type="text" value={joinCode} maxLength={6} autoComplete="off" autoCapitalize="characters"
+            spellCheck={false} placeholder="Código (ej. K7P2QX)" aria-label="Código de partida"
+            onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+            onKeyDown={(e) => { if (e.key === 'Enter') joinGame(); }}
+          />
+          <button type="button" onClick={joinGame}>Unirse a partida</button>
+        </div>
+        {roomCode ? (
+          <div className="room">
+            <span>Tu código:</span>
+            <strong>{roomCode}</strong>
+            <button type="button" onClick={copyCode}>Copiar</button>
+            <p>Comparte este código con tu rival. Esperando rival…</p>
+          </div>
+        ) : null}
+        <p aria-live="polite">{onlineStatus}</p>
+      </section>
+
+      <div className="captured" aria-label="Capturadas arriba">
+        {flipped ? ui.capturedByWhite.join(' ') : ui.capturedByBlack.join(' ')}
+      </div>
+      <div className="board" role="grid" aria-label="Tablero de ajedrez">
+        {rows.map((r) => cols.map((c) => {
+          const piece = game.board[r][c];
+          const moveTo = selectedMoves.find((m) => m.to.r === r && m.to.c === c);
+          let className = 'square ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+          if (selected && selected.r === r && selected.c === c) className += ' selected';
+          if (moveTo) className += capturedPiece(game, moveTo) ? ' capture' : ' legal';
+          if (check && kingPos && kingPos.r === r && kingPos.c === c) className += ' in-check';
+          return (
+            <button
+              key={sqName(r, c)} type="button" className={className} aria-label={sqName(r, c)}
+              onClick={() => handleSquare(r, c)}
+            >
+              {PIECE_GLYPH(piece)}
+            </button>
+          );
+        }))}
+      </div>
+      <div className="captured" aria-label="Capturadas abajo">
+        {flipped ? ui.capturedByBlack.join(' ') : ui.capturedByWhite.join(' ')}
+      </div>
+
+      <div className="controls">
+        <button type="button" onClick={handleReset}>Nueva partida</button>
+        <button type="button" onClick={() => setFlipped((f) => !f)}>Girar tablero</button>
+      </div>
+
+      <ol className="history" aria-label="Movimientos">{historyRows}</ol>
+      <p className="hint">Toca una pieza y luego una casilla marcada. El peon corona como dama.</p>
+    </main>
+  );
+}

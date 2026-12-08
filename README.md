@@ -1,0 +1,56 @@
+# Ajedrez minimalista (React)
+
+Ajedrez en React + Vite, sin frameworks de estilos. Motor de reglas propio en src/engine.js (movimientos legales, jaque/mate/ahogado, enroque, captura al paso, coronación a dama).
+
+## Desarrollo
+
+    npm install
+    npm run dev        # desarrollo (Vite)
+    npm test           # tests del motor
+    npm run build      # genera dist/
+    npm run preview    # sirve dist/ en :4173
+
+## En local (2 jugadores, mismo dispositivo)
+
+Abre la app y juega blancas y negras alternando turnos en el mismo tablero.
+
+## Online con un rival (cualquier parte del mundo)
+
+Dos transportes; la app elige automáticamente:
+
+1. Servidor relay (WebSocket), recomendado si despliegas server/:
+
+       npm run build
+       npm start        # sirve dist/ + WebSocket de partidas en :3000
+
+   En el puerto 3000 la app usa el relay del mismo origen. Válido también desplegado en Render/Railway/Fly (usa el PORT del entorno).
+
+2. PeerJS (WebRTC, sin servidor), por defecto en la web estática (GitHub Pages): conexión directa navegador a navegador con STUN de Google. Requiere UDP permitido (navegadores normales sí; algunos navegadores integrados lo bloquean).
+
+Para usar el relay desde GitHub Pages:
+
+    VITE_RELAY_URL=wss://tu-servidor/ws npm run build
+
+### Flujo de partida online
+
+1. Jugador 1 pulsa «Crear partida online» y recibe un código de 6 caracteres (queda en la URL ?code=XXXXXX).
+2. Jugador 2 abre la misma URL en otra parte del mundo, escribe el código y pulsa «Unirse a partida».
+3. Jugador 1 es blancas; jugador 2, negras (su tablero se gira solo). Cada jugada se sincroniza en tiempo real y «Nueva partida» reinicia para ambos.
+
+## GitHub Pages
+
+El repo trae .github/workflows/pages.yml: al subir a main, Actions compila y publica dist/. Sin relay configurado, el online funciona vía PeerJS.
+
+## API key
+
+Si añades una clave: guárdala en .env (está en .gitignore; plantilla en .env.example). Nunca en el código del navegador, todo lo visible al cliente es público. Para secretos de verdad, usa server/ como proxy.
+
+## Archivos
+
+- index.html — entrada Vite
+- src/main.jsx — bootstrap React
+- src/App.jsx — UI y partidas online (PeerJS/relay)
+- src/engine.js — reglas puras
+- src/styles.css — estilos
+- server/server.js — relay WebSocket + estático
+- test/engine.test.js — tests (npm test)

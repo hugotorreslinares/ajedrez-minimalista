@@ -1,0 +1,31 @@
+import assert from 'node:assert';
+import { initialState, legalMoves, allLegalMoves, applyMove, inCheck } from '../src/engine.js';
+
+function sq(s) { return { r: 8 - Number(s[1]), c: 'abcdefgh'.indexOf(s[0]) }; }
+function play(state, from, to) {
+  const f = sq(from), t = sq(to);
+  const move = legalMoves(state, f.r, f.c).find((m) => m.to.r === t.r && m.to.c === t.c);
+  assert(move, 'legal move missing: ' + from + '->' + to);
+  return applyMove(state, move);
+}
+
+let s = initialState();
+assert.strictEqual(allLegalMoves(s, 'w').length, 20, 'white opening moves = 20');
+
+s = play(s, 'f2', 'f3'); s = play(s, 'e7', 'e5'); s = play(s, 'g2', 'g4'); s = play(s, 'd8', 'h4');
+assert.strictEqual(inCheck(s.board, 'w'), true);
+assert.strictEqual(allLegalMoves(s, 'w').length, 0, 'fools mate terminal');
+
+s = initialState();
+s = play(s, 'e2', 'e4'); s = play(s, 'a7', 'a6'); s = play(s, 'e4', 'e5'); s = play(s, 'd7', 'd5');
+s = play(s, 'e5', 'd6');
+assert.strictEqual(s.board[sq('d5').r][sq('d5').c], null, 'en passant removes pawn');
+assert.strictEqual(s.board[sq('d6').r][sq('d6').c].type, 'p');
+
+s = initialState();
+s = play(s, 'e2', 'e4'); s = play(s, 'e7', 'e5'); s = play(s, 'g1', 'f3'); s = play(s, 'b8', 'c6');
+s = play(s, 'f1', 'c4'); s = play(s, 'f8', 'c5'); s = play(s, 'e1', 'g1');
+assert.strictEqual(s.board[sq('g1').r][sq('g1').c].type, 'k');
+assert.strictEqual(s.board[sq('f1').r][sq('f1').c].type, 'r');
+
+console.log('ok: 20 opening moves, fools mate, en passant, castling');
