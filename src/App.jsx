@@ -683,9 +683,6 @@ export default function App() {
                 {nativeFs || focusMode ? 'Salir pantalla completa' : 'Pantalla completa'}
               </button>
             ) : null}
-            <button type="button" className="ghost-btn" onClick={() => setShowArchive((v) => !v)}>
-              Partidas ({archive.length})
-            </button>
             <button type="button" onClick={goToMenu}>Menú</button>
           </div>
         </div>
@@ -760,9 +757,9 @@ export default function App() {
         {renderCaptured(flipped ? ui.capturedByBlack : ui.capturedByWhite)}
       </div>
 
-      <div className="controls">
-        <button type="button" onClick={handleReset}>Nueva partida</button>
-        <button type="button" onClick={() => setFlipped((f) => !f)}>Girar tablero</button>
+      <div className="floating-controls">
+        <button type="button" onClick={handleReset} aria-label="Nueva partida" title="Nueva partida">↺</button>
+        <button type="button" onClick={() => setFlipped((f) => !f)} aria-label="Girar tablero" title="Girar tablero">⇕</button>
       </div>
 
       <ol className="history" aria-label="Movimientos">{historyRows}</ol>

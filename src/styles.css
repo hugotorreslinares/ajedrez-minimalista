@@ -19,7 +19,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
 .board {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  width: min(100%, 56dvh);
+  width: min(100%, 62dvh);
   margin: 0 auto;
   border: 1px solid #111;
   user-select: none;
@@ -61,18 +61,30 @@ h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
 .captured svg { width: 19px; height: 19px; vertical-align: -4px; }
 .square:focus-visible { outline: 3px solid #111; outline-offset: -3px; }
 
-.controls { display: flex; gap: 8px; margin: 8px 0; }
 button { font: inherit; }
-.controls button {
-  flex: 1;
-  padding: 8px 12px;
+.floating-controls {
+  position: fixed;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 40;
+}
+.floating-controls button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #111;
   background: #111;
   color: #fff;
-  border: 1px solid #111;
-  border-radius: 999px;
+  font-size: 20px;
+  line-height: 1;
   cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
-.controls button:last-child { background: transparent; color: #111; }
+.floating-controls button:last-child { background: #fff; color: #111; }
 
 .history {
   margin: 0;
@@ -165,8 +177,6 @@ button { font: inherit; }
 .app.focus-mode header,
 .app:fullscreen .panel,
 .app.focus-mode .panel,
-.app:fullscreen .controls,
-.app.focus-mode .controls,
 .app:fullscreen .history,
 .app.focus-mode .history,
 .app:fullscreen .hint,
