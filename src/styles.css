@@ -92,3 +92,60 @@ button { font: inherit; }
 .room p { flex-basis: 100%; }
 .save-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; font-size: 14px; }
 .save-box span { flex-basis: 100%; color: #111; }
+
+.fs-exit { display: none; }
+
+/* Pantalla completa / modo enfoque: solo el tablero, a toda pantalla */
+.app:fullscreen,
+.app.focus-mode {
+  padding: 0;
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f7f7f5;
+}
+.app.focus-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  max-width: none;
+  overflow: hidden;
+}
+.app:fullscreen header,
+.app.focus-mode header,
+.app:fullscreen .panel,
+.app.focus-mode .panel,
+.app:fullscreen .controls,
+.app.focus-mode .controls,
+.app:fullscreen .history,
+.app.focus-mode .history,
+.app:fullscreen .hint,
+.app.focus-mode .hint,
+.app:fullscreen .captured,
+.app.focus-mode .captured { display: none; }
+.app:fullscreen .board,
+.app.focus-mode .board {
+  width: min(100vw, 100vh);
+  height: min(100vw, 100vh);
+}
+.app:fullscreen .fs-exit,
+.app.focus-mode .fs-exit {
+  display: block;
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 60;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #111;
+  background: #111;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}

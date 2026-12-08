@@ -106,6 +106,9 @@ export default function App() {
   const [myColor, setMyColor] = useState(null);
   const [isOnline, setIsOnline] = useState(false);
   const [mode, setMode] = useState('menu'); // 'menu' | 'local' | 'online'
+  const [nativeFs, setNativeFs] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const appRef = useRef(null);
   const [joinCode, setJoinCode] = useState(() => {
     try { return (new URLSearchParams(window.location.search).get('code') || '').toUpperCase().slice(0, 6); }
     catch (e) { return ''; }
@@ -350,6 +353,32 @@ export default function App() {
     setOnlineStatus('Modo local: dos jugadores en este dispositivo.');
   }
 
+  useEffect(() => {
+    const onChange = () => setNativeFs(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  function exitFullscreen() {
+    setFocusMode(false);
+    if (document.fullscreenElement) {
+      try { const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* noop */ }
+    }
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement || focusMode) { exitFullscreen(); return; }
+    const el = appRef.current;
+    if (el && el.requestFullscreen) {
+      try {
+        const p = el.requestFullscreen();
+        if (p && p.catch) p.catch(() => setFocusMode(true));
+      } catch (e) { setFocusMode(true); }
+    } else {
+      setFocusMode(true); // respaldo: modo enfoque por CSS
+    }
+  }
+
   function goToMenu() {
     cleanupPeer();
     setMode('menu');
@@ -398,7 +427,7 @@ export default function App() {
   }
 
   return (
-    <main className="app">
+    <main ref={appRef} className={focusMode ? 'app focus-mode' : 'app'}>
       <header>
         <h1>Ajedrez</h1>
         <p id="status" aria-live="polite">{statusText}</p>
@@ -426,6 +455,11 @@ export default function App() {
             <button type="button" onClick={goToMenu}>
               {mode === 'local' ? 'Jugar online' : 'Salir de partida online'}
             </button>
+            {mode === 'local' ? (
+              <button type="button" onClick={toggleFullscreen}>
+                {nativeFs || focusMode ? 'Salir pantalla completa' : 'Pantalla completa'}
+              </button>
+            ) : null}
           </div>
         )}
         {roomCode ? (
@@ -481,6 +515,7 @@ export default function App() {
 
       <ol className="history" aria-label="Movimientos">{historyRows}</ol>
       <p className="hint">Toca una pieza y luego una casilla marcada. El peon corona como dama.</p>
+      <button type="button" className="fs-exit" onClick={exitFullscreen} aria-label="Salir pantalla completa">✕</button>
     </main>
   );
 }
