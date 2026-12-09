@@ -131,6 +131,11 @@ function relayUrlForPage() {
 }
 
 const SAVE_KEY = 'ajedrez-guardada-v1';
+const NAME_KEY = 'ajedrez-nombre';
+
+function loadPlayerName() {
+  try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; }
+}
 const ARCHIVE_KEY = 'ajedrez-archivo-v1';
 
 function newGameId() { return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -249,6 +254,13 @@ export default function App() {
   const [nativeFs, setNativeFs] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const appRef = useRef(null);
+  const [playerName, setPlayerName] = useState(loadPlayerName);
+  const [opponentName, setOpponentName] = useState('');
+  const [pendingAction, setPendingAction] = useState(null);
+  const nameInputRef = useRef(null);
+  const playerNameRef = useRef(playerName);
+  playerNameRef.current = playerName;
+  const helloSentRef = useRef(false);
   const [joinCode, setJoinCode] = useState(() => {
     try { return (new URLSearchParams(window.location.search).get('code') || '').toUpperCase().slice(0, 6); }
     catch (e) { return ''; }
@@ -320,6 +332,8 @@ export default function App() {
   } else if (terminal && check) statusText = 'Jaque mate. Gana: ' + (game.turn === 'w' ? 'negras' : 'blancas');
   else if (terminal) statusText = 'Tablas por ahogado';
   else statusText = 'Turno: ' + (game.turn === 'w' ? 'blancas' : 'negras') + (check ? ' (jaque)' : '');
+  const whiteName = mode === 'online' ? (myColor === 'w' ? playerName || 'Tú' : opponentName || 'Rival') : '';
+  const blackName = mode === 'online' ? (myColor === 'b' ? playerName || 'Tú' : opponentName || 'Rival') : '';
 
   useEffect(() => {
     return () => {
@@ -369,6 +383,7 @@ export default function App() {
   }
 
   function resetBoard() {
+    setOpponentName('');
     setResignedBy(null);
     setConfirmResign(false);
     setClocks({ w: 0, b: 0 });
@@ -390,7 +405,7 @@ export default function App() {
   useEffect(() => {
     if ((!terminal && !resignedBy) || archivedRef.current === gameId) return;
     const result = resignedBy ? (resignedBy === 'w' ? 'b' : 'w') : check ? (game.turn === 'w' ? 'b' : 'w') : 'draw';
-    const signature = result + '|' + ui.history.join(' ') + '|' + (resignedBy ? 'resign:' + resignedBy : 'mate');
+    const signature = result + '|' + ui.history.join(' ') + '|' + (resignedBy ? 'resign:' + resignedBy : 'mate') + '|' + (mode === 'online' ? whiteName + ' vs ' + blackName : '');
     archivedRef.current = gameId;
     if (archive.some((r) => r.signature === signature)) return;
     const record = {
@@ -404,9 +419,12 @@ export default function App() {
       result,
       movesTotal: ui.history.length,
       movesText: ui.history.join(' '),
+      whiteName: mode === 'online' ? whiteName : null,
+      blackName: mode === 'online' ? blackName : null,
+      myName: mode === 'online' ? playerName : null,
     };
     setArchive((prev) => (prev.some((r) => r.id === gameId || r.signature === signature) ? prev : [...prev, record]));
-  }, [terminal, check, game, ui, gameId, mode, isOnline, myColor, difficulty, archive, resignedBy]);
+  }, [terminal, check, game, ui, gameId, mode, isOnline, myColor, difficulty, archive, resignedBy, whiteName, blackName, playerName]);
 
   function deleteRecord(id) {
     setArchive((prev) => prev.filter((r) => r.id !== id));
@@ -456,9 +474,10 @@ export default function App() {
     if (onlineRef.current) sendData({ type: 'move', move: coords });
   }
 
-  function startOnlineGame(color, moves) {
+  function startOnlineGame(color, moves, opponent) {
     setMode('online');
     resetBoard();
+    setOpponentName(opponent || '');
     if (moves && moves.length) dispatch({ type: 'REBUILD', coords: moves });
     setMyColor(color);
     setIsOnline(true);
@@ -470,7 +489,13 @@ export default function App() {
   function onPeerData(data) {
     if (!data || !data.type) return;
     if (data.type === 'start') {
-      startOnlineGame(data.color || 'b', data.moves);
+      startOnlineGame(data.color || 'b', data.moves, data.name);
+      if (!helloSentRef.current) {
+        helloSentRef.current = true;
+        sendData({ type: 'hello', name: playerNameRef.current });
+      }
+    } else if (data.type === 'hello') {
+      setOpponentName(data.name || 'Rival');
     } else if (data.type === 'move' && data.move) {
       const move = findMove(uiRef.current.game, data.move.from, data.move.to);
       if (move) { dispatchMoveWithAnimation(move, uiRef.current.game); setSelected(null); }
@@ -512,7 +537,7 @@ export default function App() {
       else if (msg.moves && msg.moves.length) setOnlineStatus('Partida restaurada. Eres negras.');
     } else if (msg.action === 'peer-joined') {
       startOnlineGame('w', msg.moves);
-      sendData({ type: 'start', color: 'b', moves: msg.moves || [] });
+      sendData({ type: 'start', color: 'b', moves: msg.moves || [], name: playerNameRef.current });
     } else if (msg.action === 'peer-back') {
       if (msg.moves && msg.moves.length) dispatch({ type: 'REBUILD', coords: msg.moves });
       setOnlineStatus('Tu rival volvió. Posición sincronizada.');
@@ -540,11 +565,37 @@ export default function App() {
     try { if (peerRef.current) peerRef.current.destroy(); } catch (e) { /* ya cerrado */ }
     peerRef.current = null;
     connRef.current = null;
+    helloSentRef.current = false;
     try { if (wsRef.current) wsRef.current.close(); } catch (e) { /* ya cerrado */ }
     wsRef.current = null;
   }
 
-  function createGame() {
+  function confirmName() {
+    const name = playerName.trim();
+    if (!name) {
+      setOnlineStatus('Escribe tu nombre para continuar.');
+      if (nameInputRef.current) nameInputRef.current.focus();
+      return;
+    }
+    try { localStorage.setItem(NAME_KEY, name); } catch (e) { /* noop */ }
+    setPlayerName(name);
+    playerNameRef.current = name;
+    const pending = pendingAction;
+    setPendingAction(null);
+    if (pending && pending.type === 'join') joinGame(pending.code, name);
+    else createGame(name);
+  }
+
+  function createGame(nameOverride) {
+    const name = ((typeof nameOverride === 'string' && nameOverride) || playerName).trim();
+    if (!name) {
+      setPendingAction({ type: 'create' });
+      setOnlineStatus('Escribe tu nombre para crear la partida.');
+      if (nameInputRef.current) nameInputRef.current.focus();
+      return;
+    }
+    try { localStorage.setItem(NAME_KEY, name); } catch (e) { /* noop */ }
+    playerNameRef.current = name;
     cleanupPeer();
     maybeCloseMobile();
     setMode('online');
@@ -574,7 +625,7 @@ export default function App() {
         if (started) return;
         started = true;
         startOnlineGame('w');
-        sendData({ type: 'start', color: 'b' });
+        sendData({ type: 'start', color: 'b', name: playerNameRef.current });
       });
       setOnlineStatus('Rival conectando…');
     });
@@ -584,9 +635,18 @@ export default function App() {
     });
   }
 
-  function joinGame(codeOverride) {
-    const code = String(codeOverride || joinCode).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  function joinGame(codeOverride, nameOverride) {
+    const code = String((typeof codeOverride === 'string' && codeOverride) || joinCode).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 6) { setOnlineStatus('Ingresa un código de 6 caracteres.'); return; }
+    const name = ((typeof nameOverride === 'string' && nameOverride) || playerName).trim();
+    if (!name) {
+      setPendingAction({ type: 'join', code });
+      setOnlineStatus('Escribe tu nombre para entrar a la partida.');
+      if (nameInputRef.current) nameInputRef.current.focus();
+      return;
+    }
+    try { localStorage.setItem(NAME_KEY, name); } catch (e) { /* noop */ }
+    playerNameRef.current = name;
     cleanupPeer();
     maybeCloseMobile();
     setMode('online');
@@ -603,7 +663,7 @@ export default function App() {
       joinTimerRef.current = setTimeout(() => {
         if (!onlineRef.current) setOnlineStatus('No se encontró la partida ' + code + ' en esta dirección. Tu rival y tú deben abrir exactamente la misma URL (no mezclar localhost con GitHub Pages), en Chrome, Edge o Firefox.');
       }, 10000);
-      conn.on('open', () => { setOnlineStatus('Conectado. Esperando inicio de tu rival…'); });
+      conn.on('open', () => { helloSentRef.current = true; sendData({ type: 'hello', name: playerNameRef.current }); setOnlineStatus('Conectado. Esperando inicio de tu rival…'); });
     });
     peer.on('error', (err) => {
       if (err && err.type === 'peer-unavailable') setOnlineStatus('Código no encontrado. Revisa el código e intenta de nuevo.');
@@ -706,7 +766,16 @@ export default function App() {
     if (codeFromUrl && codeFromUrl.length === 6) {
       autoJoinRef.current = true;
       setNavTab('online');
-      joinGame(codeFromUrl);
+      const savedName = loadPlayerName();
+      if (savedName) {
+        setPlayerName(savedName);
+        playerNameRef.current = savedName;
+        joinGame(codeFromUrl, savedName);
+      } else {
+        setPendingAction({ type: 'join', code: codeFromUrl });
+        setOnlineStatus('Te invitaron a una partida. Escribe tu nombre para entrar.');
+        setTimeout(() => { if (nameInputRef.current) nameInputRef.current.focus(); }, 60);
+      }
     }
     // Solo al montar: joinCode inicial ya viene de la URL.
   }, []);
@@ -795,9 +864,9 @@ export default function App() {
       ) : null}
       {mode !== 'menu' ? (
         <div className="mobile-clocks" aria-label="Reloj y turno">
-          <span className={'mclock' + (game.turn === 'w' && !terminal ? ' active' : '')}>♔ {formatClock(clocks.w)}</span>
+          <span className={'mclock' + (game.turn === 'w' && !terminal ? ' active' : '')}>♔{whiteName ? ' ' + whiteName : ''} {formatClock(clocks.w)}</span>
           <span className="mclock-status" aria-live="polite">{statusText}</span>
-          <span className={'mclock' + (game.turn === 'b' && !terminal ? ' active' : '')}>{formatClock(clocks.b)} ♚</span>
+          <span className={'mclock' + (game.turn === 'b' && !terminal ? ' active' : '')}>{blackName ? blackName + ' ' : ''}{formatClock(clocks.b)} ♚</span>
         </div>
       ) : null}
 
@@ -809,8 +878,8 @@ export default function App() {
         {mode !== 'menu' ? (
           <>
             <div className="clocks" aria-label="Reloj de la partida">
-              <div className={'clockrow' + (game.turn === 'w' && !terminal ? ' active' : '')}><span>♔</span><span>{formatClock(clocks.w)}</span></div>
-              <div className={'clockrow' + (game.turn === 'b' && !terminal ? ' active' : '')}><span>♚</span><span>{formatClock(clocks.b)}</span></div>
+              <div className={'clockrow' + (game.turn === 'w' && !terminal ? ' active' : '')}><span>♔{whiteName ? ' ' + whiteName : ''}</span><span>{formatClock(clocks.w)}</span></div>
+              <div className={'clockrow' + (game.turn === 'b' && !terminal ? ' active' : '')}><span>♚{blackName ? ' ' + blackName : ''}</span><span>{formatClock(clocks.b)}</span></div>
             </div>
             <p className="side-substatus" aria-live="polite">{onlineStatus}</p>
           </>
@@ -834,19 +903,22 @@ export default function App() {
 
             {navTab === 'online' ? (
               <div className="side-section">
-                <p className="tab-hint">Crea una partida y comparte el código, o únete con el de un amigo.</p>
+                <label className="side-label" htmlFor="player-name">Tu nombre</label>
+                <input
+                  id="player-name" ref={nameInputRef} type="text" maxLength={24} autoComplete="name"
+                  placeholder="Ej. Ana" value={playerName} aria-label="Tu nombre"
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && pendingAction) confirmName(); }}
+                />
+                {pendingAction ? (
+                  <div className="side-section name-prompt">
+                    <span className="side-label">{pendingAction.type === 'join' ? 'Te invitaron a una partida. ¿Cómo te llamas?' : 'Escribe tu nombre para crear la partida'}</span>
+                    <button type="button" className="primary" onClick={confirmName}>{pendingAction.type === 'join' ? 'Entrar a la partida' : 'Crear partida'}</button>
+                  </div>
+                ) : null}
+                <p className="tab-hint">Crea una partida y comparte el enlace de invitación con tu rival.</p>
                 <p className="tab-hint">{relayUrlForPage() ? 'Esta dirección usa el servidor de partidas.' : 'Esta dirección usa conexión directa entre navegadores (PeerJS). Ambos jugadores deben abrir la misma dirección.'}</p>
-                <button type="button" className="primary" onClick={createGame}>Crear partida</button>
-                <p className="or">o únete con un código</p>
-                <div className="row">
-                  <input
-                    type="text" value={joinCode} maxLength={6} autoComplete="off" autoCapitalize="characters"
-                    spellCheck={false} placeholder="Código" aria-label="Código de partida"
-                    onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
-                    onKeyDown={(e) => { if (e.key === 'Enter') joinGame(); }}
-                  />
-                  <button type="button" onClick={() => joinGame()}>Unirse</button>
-                </div>
+                <button type="button" className="primary" onClick={() => createGame()}>Crear partida</button>
               </div>
             ) : null}
 
@@ -943,7 +1015,7 @@ export default function App() {
                 {[...archive].reverse().map((rec) => (
                   <li key={rec.id}>
                     <span className={'result ' + resultClass(rec)}>{resultLabel(rec)}</span>
-                    <span className="meta">{recordModeLabel(rec)} · {rec.movesTotal} jugadas · {new Date(rec.endedAt).toLocaleString('es')}</span>
+                    <span className="meta">{recordModeLabel(rec)}{rec.whiteName ? ' · ' + rec.whiteName + ' vs ' + rec.blackName : ''} · {rec.movesTotal} jugadas · {new Date(rec.endedAt).toLocaleString('es')}</span>
                     <span className="movetext">{rec.movesText}</span>
                     <button type="button" aria-label="Borrar partida" onClick={() => deleteRecord(rec.id)}>✕</button>
                   </li>

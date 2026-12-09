@@ -82,7 +82,9 @@ button { font: inherit; }
 .primary { width: 100%; padding: 9px 10px; font-size: 15px; border: 1px solid #111; background: #111; color: #fff; cursor: pointer; }
 .or { text-align: center; color: #888; font-size: 13px; margin: 2px 0 0; }
 .row { display: flex; gap: 6px; }
-.row input { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid #111; font: inherit; font-size: 14px; text-transform: uppercase; letter-spacing: 0.1em; background: #fff; color: #111; }
+.row input { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid #111; font: inherit; font-size: 16px; background: #fff; color: #111; }
+.side-section input { width: 100%; padding: 8px 9px; border: 1px solid #111; font: inherit; font-size: 16px; background: #fff; color: #111; }
+.mclock { max-width: 38%; overflow: hidden; text-overflow: ellipsis; }
 .row button { padding: 7px 10px; border: 1px solid #111; background: #111; color: #fff; cursor: pointer; }
 .panel-status { color: #555; font-size: 13px; margin: 0; }
 .ghost-btn { align-self: flex-start; border: 0; background: transparent; color: #333; text-decoration: underline; padding: 4px 2px; cursor: pointer; font-size: 14px; }

@@ -33,9 +33,10 @@ Para usar el relay desde GitHub Pages:
 
 ### Flujo de partida online
 
-1. Jugador 1 pulsa «Crear partida» (pestaña Online): se genera un enlace de invitación con el código en la URL (?code=XXXXXX) y puede copiarlo con un botón.
-2. Jugador 2 abre ese enlace en otra parte del mundo y entra automáticamente a la partida, sin teclear nada. (El código suelto sigue funcionando en el campo «Unirse».)
-3. Jugador 1 es blancas; jugador 2, negras (su tablero se gira solo). Cada jugada se sincroniza en tiempo real y «Nueva partida» reinicia para ambos. El botón «Terminar partida» (con confirmación) rinde al jugador que lo pulsa: gana su rival y el resultado queda en el archivo de partidas terminadas.
+1. Cada jugador escribe su nombre en la pestaña Online (se guarda en su navegador y se pide solo la primera vez).
+2. Jugador 1 pulsa «Crear partida»: se genera un enlace de invitación con el código en la URL (?code=XXXXXX) y puede copiarlo con un botón.
+3. Jugador 2 abre ese enlace en otra parte del mundo: si aún no tiene nombre guardado se lo pide una vez («¿Cómo te llamas?» → «Entrar a la partida») y entra automáticamente, sin teclear el código. Los nombres se intercambian al conectar y se muestran junto a los relojes («blancas vs negras»).
+4. Jugador 1 es blancas; jugador 2, negras (su tablero se gira solo). Cada jugada se sincroniza en tiempo real y «Nueva partida» reinicia para ambos. El botón «Terminar partida» (con confirmación) rinde al jugador que lo pulsa: gana su rival y el resultado queda en el archivo de partidas terminadas, identificado por los nombres de ambos jugadores.
 
 ## GitHub Pages
 
