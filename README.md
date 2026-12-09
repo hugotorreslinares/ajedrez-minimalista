@@ -35,7 +35,7 @@ Para usar el relay desde GitHub Pages:
 
 1. Jugador 1 pulsa «Crear partida» (pestaña Online): se genera un enlace de invitación con el código en la URL (?code=XXXXXX) y puede copiarlo con un botón.
 2. Jugador 2 abre ese enlace en otra parte del mundo y entra automáticamente a la partida, sin teclear nada. (El código suelto sigue funcionando en el campo «Unirse».)
-3. Jugador 1 es blancas; jugador 2, negras (su tablero se gira solo). Cada jugada se sincroniza en tiempo real y «Nueva partida» reinicia para ambos.
+3. Jugador 1 es blancas; jugador 2, negras (su tablero se gira solo). Cada jugada se sincroniza en tiempo real y «Nueva partida» reinicia para ambos. El botón «Terminar partida» (con confirmación) rinde al jugador que lo pulsa: gana su rival y el resultado queda en el archivo de partidas terminadas.
 
 ## GitHub Pages
 

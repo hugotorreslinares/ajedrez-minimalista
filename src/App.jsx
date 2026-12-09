@@ -286,6 +286,8 @@ export default function App() {
     if (typeof window !== 'undefined' && window.innerWidth < 768) setSidebarOpen(false);
   }
   const [clocks, setClocks] = useState({ w: 0, b: 0 });
+  const [resignedBy, setResignedBy] = useState(null);
+  const [confirmResign, setConfirmResign] = useState(false);
   const [showGameMenu, setShowGameMenu] = useState(false);
   const [gameId, setGameId] = useState(newGameId);
   const peerRef = useRef(null);
@@ -312,7 +314,10 @@ export default function App() {
   const kingPos = findKing(game.board, game.turn);
 
   let statusText;
-  if (terminal && check) statusText = 'Jaque mate. Gana: ' + (game.turn === 'w' ? 'negras' : 'blancas');
+  if (resignedBy) {
+    const winner = resignedBy === 'w' ? 'b' : 'w';
+    statusText = 'Partida terminada · Ganan ' + (winner === 'w' ? 'blancas' : 'negras') + (mode === 'online' ? (resignedBy === myColor ? ' · Te has rendido' : ' · Tu rival se ha rendido') : '');
+  } else if (terminal && check) statusText = 'Jaque mate. Gana: ' + (game.turn === 'w' ? 'negras' : 'blancas');
   else if (terminal) statusText = 'Tablas por ahogado';
   else statusText = 'Turno: ' + (game.turn === 'w' ? 'blancas' : 'negras') + (check ? ' (jaque)' : '');
 
@@ -330,15 +335,16 @@ export default function App() {
       if (ui.history.length === 0) localStorage.removeItem(SAVE_KEY);
       else localStorage.setItem(SAVE_KEY, JSON.stringify({
         version: 1, savedAt: Date.now(), ui, flipped,
-        mode: mode === 'cpu' ? 'cpu' : isOnline ? 'online' : 'local', myColor, roomCode, clocks,
+        mode: mode === 'cpu' ? 'cpu' : isOnline ? 'online' : 'local', myColor, roomCode, clocks, resignedBy,
       }));
     } catch (e) { /* localStorage no disponible */ }
-  }, [ui, flipped, isOnline, myColor, roomCode, savedGame, mode, clocks]);
+  }, [ui, flipped, isOnline, myColor, roomCode, savedGame, mode, clocks, resignedBy]);
 
   function continueSaved() {
     if (!savedGame) return;
     dispatch({ type: 'RESTORE', snapshot: savedGame.ui });
     setClocks(savedGame.clocks && typeof savedGame.clocks.w === 'number' ? savedGame.clocks : { w: 0, b: 0 });
+    setResignedBy(savedGame.resignedBy || null);
     setSelected(null);
     setFlipped(!!savedGame.flipped);
     if (savedGame.mode === 'cpu') {
@@ -363,6 +369,8 @@ export default function App() {
   }
 
   function resetBoard() {
+    setResignedBy(null);
+    setConfirmResign(false);
     setClocks({ w: 0, b: 0 });
     setShowGameMenu(false);
     const id = newGameId();
@@ -380,9 +388,9 @@ export default function App() {
 
   // Al terminar una partida (mate o tablas), archivarla una sola vez.
   useEffect(() => {
-    if (!terminal || archivedRef.current === gameId) return;
-    const result = check ? (game.turn === 'w' ? 'b' : 'w') : 'draw';
-    const signature = result + '|' + ui.history.join(' ');
+    if ((!terminal && !resignedBy) || archivedRef.current === gameId) return;
+    const result = resignedBy ? (resignedBy === 'w' ? 'b' : 'w') : check ? (game.turn === 'w' ? 'b' : 'w') : 'draw';
+    const signature = result + '|' + ui.history.join(' ') + '|' + (resignedBy ? 'resign:' + resignedBy : 'mate');
     archivedRef.current = gameId;
     if (archive.some((r) => r.signature === signature)) return;
     const record = {
@@ -398,7 +406,7 @@ export default function App() {
       movesText: ui.history.join(' '),
     };
     setArchive((prev) => (prev.some((r) => r.id === gameId || r.signature === signature) ? prev : [...prev, record]));
-  }, [terminal, check, game, ui, gameId, mode, isOnline, myColor, difficulty, archive]);
+  }, [terminal, check, game, ui, gameId, mode, isOnline, myColor, difficulty, archive, resignedBy]);
 
   function deleteRecord(id) {
     setArchive((prev) => prev.filter((r) => r.id !== id));
@@ -473,6 +481,11 @@ export default function App() {
       dispatch({ type: 'REBUILD', coords: data.moves });
       setSelected(null);
       setOnlineStatus('Partida sincronizada.');
+    } else if (data.type === 'resign') {
+      const loser = myColorRef.current === 'w' ? 'b' : 'w';
+      setResignedBy(loser);
+      setConfirmResign(false);
+      setOnlineStatus('Tu rival ha terminado la partida. ¡Ganaste!');
     } else if (data.type === 'reset') {
       resetBoard();
       setOnlineStatus('Tu rival inició una nueva partida. Eres ' + (myColorRef.current === 'w' ? 'blancas.' : 'negras.'));
@@ -666,13 +679,13 @@ export default function App() {
 
   // Reloj de la partida: corre para el jugador en turno, sin contar antes de la primera jugada ni al terminar.
   useEffect(() => {
-    if (mode === 'menu' || terminal || ui.history.length === 0 || (mode === 'online' && !isOnline)) return;
+    if (mode === 'menu' || terminal || resignedBy || ui.history.length === 0 || (mode === 'online' && !isOnline)) return;
     const turn = game.turn;
     const timer = setInterval(() => {
       setClocks((prev) => ({ w: prev.w, b: prev.b, [turn]: prev[turn] + 1 }));
     }, 1000);
     return () => clearInterval(timer);
-  }, [mode, terminal, ui.history.length, game.turn, isOnline]);
+  }, [mode, terminal, resignedBy, ui.history.length, game.turn, isOnline]);
 
   function goToMenu() {
     maybeCloseMobile();
@@ -698,8 +711,16 @@ export default function App() {
     // Solo al montar: joinCode inicial ya viene de la URL.
   }, []);
 
+  function resignGame() {
+    if (!myColor || resignedBy) return;
+    setResignedBy(myColor);
+    setConfirmResign(false);
+    sendData({ type: 'resign' });
+    setOnlineStatus('Has terminado la partida. Gana tu rival.');
+  }
+
   function handleSquare(r, c) {
-    if (terminal) return;
+    if (terminal || resignedBy) return;
     if (mode === 'online' && !isOnline) return; // esperando conexión: aún no se mueve
     if (isOnline) {
       const wsOpen = wsRef.current && wsRef.current.readyState === 1;
@@ -842,6 +863,19 @@ export default function App() {
           <nav className="side-nav" aria-label="Opciones de la partida">
             <button type="button" onClick={handleReset}><span className="ic">↺</span><span className="label">Nueva partida</span></button>
             <button type="button" onClick={() => setFlipped((f) => !f)}><span className="ic">⇕</span><span className="label">Girar tablero</span></button>
+            {mode === 'online' && !resignedBy ? (
+              confirmResign ? (
+                <div className="side-group">
+                  <span className="label side-label">¿Terminar la partida? Perderás.</span>
+                  <div className="row">
+                    <button type="button" onClick={resignGame}>Sí, terminar</button>
+                    <button type="button" onClick={() => setConfirmResign(false)}>Cancelar</button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setConfirmResign(true)}><span className="ic">⚑</span><span className="label">Terminar partida</span></button>
+              )
+            ) : null}
             {mode === 'local' ? (
               <button type="button" onClick={toggleFullscreen}><span className="ic">⛶</span><span className="label">{nativeFs || focusMode ? 'Salir pantalla completa' : 'Pantalla completa'}</span></button>
             ) : null}
