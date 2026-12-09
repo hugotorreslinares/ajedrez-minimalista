@@ -1,14 +1,13 @@
-import React, { Suspense, useEffect, useReducer, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 const Board3D = React.lazy(() => import('./Board3D.jsx'));
-import Peer from 'peerjs';
 import {
   GLYPH, initialState, legalMoves, allLegalMoves, applyMove,
   inCheck, notation, capturedPiece, sqName, findKing, findBestMove,
 } from './engine.js';
 
 // Piezas SVG con relleno explícito: blancas rellenas de blanco con borde negro.
-function PieceIcon({ piece }) {
+const PieceIcon = React.memo(function PieceIcon({ piece }) {
   if (!piece) return null;
   const fill = piece.color === 'w' ? '#fff' : '#111';
   const contrast = piece.color === 'w' ? '#111' : '#fff';
@@ -67,7 +66,7 @@ function PieceIcon({ piece }) {
       {base}
     </svg>
   );
-}
+});
 
 function squareStyle(sq, flipped) {
   const x = flipped ? 7 - sq.c : sq.c;
@@ -359,7 +358,6 @@ export default function App() {
   const [sharePreview, setSharePreview] = useState('');
   const [resignedBy, setResignedBy] = useState(null);
   const [confirmResign, setConfirmResign] = useState(false);
-  const [showGameMenu, setShowGameMenu] = useState(false);
   const [gameId, setGameId] = useState(newGameId);
   const peerRef = useRef(null);
   const playerIdRef = useRef(getPlayerId());
@@ -378,11 +376,15 @@ export default function App() {
   myColorRef.current = myColor;
 
   const game = ui.game;
-  const selectedMoves = selected ? legalMoves(game, selected.r, selected.c) : [];
-  const turnMoves = allLegalMoves(game, game.turn);
-  const terminal = turnMoves.length === 0;
-  const check = inCheck(game.board, game.turn);
-  const kingPos = findKing(game.board, game.turn);
+  const selectedMoves = useMemo(() => (selected ? legalMoves(game, selected.r, selected.c) : []), [game, selected]);
+  const terminalInfo = useMemo(() => ({
+    terminal: allLegalMoves(game, game.turn).length === 0,
+    check: inCheck(game.board, game.turn),
+    kingPos: findKing(game.board, game.turn),
+  }), [game]);
+  const terminal = terminalInfo.terminal;
+  const check = terminalInfo.check;
+  const kingPos = terminalInfo.kingPos;
 
   let statusText;
   if (resignedBy) {
@@ -419,7 +421,7 @@ export default function App() {
         mode: mode === 'cpu' ? 'cpu' : isOnline ? 'online' : 'local', myColor, roomCode, clocks, resignedBy,
       }));
     } catch (e) { /* localStorage no disponible */ }
-  }, [ui, flipped, isOnline, myColor, roomCode, savedGame, mode, clocks, resignedBy]);
+  }, [ui, flipped, isOnline, myColor, roomCode, savedGame, mode, resignedBy]); // clocks fuera a propósito: guardar cada segundo es desperdicio
 
   function continueSaved() {
     if (!savedGame) return;
@@ -454,7 +456,6 @@ export default function App() {
     setResignedBy(null);
     setConfirmResign(false);
     setClocks({ w: 0, b: 0 });
-    setShowGameMenu(false);
     const id = newGameId();
     setGameId(id);
     gameIdRef.current = id;
@@ -770,7 +771,7 @@ export default function App() {
     else createGame(name);
   }
 
-  function createGame(nameOverride) {
+  async function createGame(nameOverride) {
     const name = ((typeof nameOverride === 'string' && nameOverride) || playerName).trim();
     if (!name) {
       setPendingAction({ type: 'create' });
@@ -790,6 +791,12 @@ export default function App() {
     setOnlineStatus('Creando partida…');
     const relay = relayUrlForPage();
     if (relay) { openRelay(relay, code, true); return; }
+    let Peer;
+    try { Peer = (await import('peerjs')).default; } catch (e) {
+      setMode('menu');
+      setOnlineStatus('No se pudo cargar la conexión online. Revisa tu conexión e inténtalo de nuevo.');
+      return;
+    }
     const peer = new Peer(PEER_PREFIX + code, { config: ICE_CONFIG });
     peerRef.current = peer;
     peer.on('open', () => {
@@ -819,7 +826,7 @@ export default function App() {
     });
   }
 
-  function joinGame(codeOverride, nameOverride) {
+  async function joinGame(codeOverride, nameOverride) {
     const code = String((typeof codeOverride === 'string' && codeOverride) || joinCode).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 6) { setOnlineStatus('Ingresa un código de 6 caracteres.'); return; }
     const name = ((typeof nameOverride === 'string' && nameOverride) || playerName).trim();
@@ -831,6 +838,14 @@ export default function App() {
     }
     try { localStorage.setItem(NAME_KEY, name); } catch (e) { /* noop */ }
     playerNameRef.current = name;
+    const relayForJoin = relayUrlForPage();
+    let Peer;
+    if (!relayForJoin) {
+      try { Peer = (await import('peerjs')).default; } catch (e) {
+        setOnlineStatus('No se pudo cargar la conexión online. Revisa tu conexión e inténtalo de nuevo.');
+        return;
+      }
+    }
     cleanupPeer();
     maybeCloseMobile();
     setMode('online');
@@ -934,7 +949,6 @@ export default function App() {
   function goToMenu() {
     if (mode === 'online') cleanUrlCode();
     maybeCloseMobile();
-    setShowGameMenu(false);
     cleanupPeer();
     setMode('menu');
     setIsOnline(false);

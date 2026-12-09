@@ -34,9 +34,9 @@ function initialState() {
 }
 
 function cloneBoard(board) {
-  return board.map(function (row) {
-    return row.map(function (p) { return p ? { type: p.type, color: p.color } : null; });
-  });
+  // Copia superficial por filas: las piezas no se mutan nunca (la corona crea
+  // una pieza nueva en applyMove), compartir referencias es seguro y rápido.
+  return board.map(function (row) { return row.slice(); });
 }
 
 function findKing(board, color) {
@@ -162,7 +162,8 @@ function pseudoMoves(state, r, c) {
 
 function applyMove(state, move) {
   var board = cloneBoard(state.board);
-  var piece = board[move.from.r][move.from.c];
+  var originalPiece = board[move.from.r][move.from.c];
+  var piece = { type: originalPiece.type, color: originalPiece.color };
   var castling = {};
   for (var key in state.castling) castling[key] = state.castling[key];
   var isEnPassant = !!move.enPassant;
@@ -283,14 +284,18 @@ function orderMoves(game, moves) {
     .map(function (x) { return x.m; });
 }
 
-function search(game, depth, alpha, beta, ply) {
+function search(game, depth, alpha, beta, ply, ctx) {
+  ctx.nodes += 1;
+  if ((ctx.nodes & 1023) === 0 && Date.now() > ctx.deadline) ctx.aborted = true;
+  if (ctx.aborted) return (game.turn === 'w' ? 1 : -1) * evaluate(game.board);
   var moves = allLegalMoves(game, game.turn);
   if (moves.length === 0) return inCheck(game.board, game.turn) ? -MATE_SCORE + ply : 0;
   if (depth === 0) return (game.turn === 'w' ? 1 : -1) * evaluate(game.board);
   var best = -Infinity;
   var ordered = orderMoves(game, moves);
   for (var i = 0; i < ordered.length; i++) {
-    var score = -search(applyMove(game, ordered[i]), depth - 1, -beta, -alpha, ply + 1);
+    var score = -search(applyMove(game, ordered[i]), depth - 1, -beta, -alpha, ply + 1, ctx);
+    if (ctx.aborted) return best === -Infinity ? (game.turn === 'w' ? 1 : -1) * evaluate(game.board) : best;
     if (score > best) best = score;
     if (best > alpha) alpha = best;
     if (alpha >= beta) break;
@@ -305,15 +310,25 @@ function findBestMove(game, level) {
   if (level === 'facil' && Math.random() < 0.5) {
     return moves[Math.floor(Math.random() * moves.length)];
   }
-  var depth = level === 'facil' ? 1 : level === 'dificil' ? 3 : 2;
-  var bestMove = null;
-  var best = -Infinity;
-  var alpha = -Infinity;
+  var targetDepth = level === 'facil' ? 1 : level === 'dificil' ? 3 : 2;
+  // Profundización iterativa con límite de tiempo: si se agota, se conserva
+  // la mejor jugada de la profundidad completada anterior (nunca se cuelga).
+  var ctx = { nodes: 0, deadline: Date.now() + (level === 'dificil' ? 1200 : 600), aborted: false };
   var ordered = orderMoves(game, moves);
-  for (var i = 0; i < ordered.length; i++) {
-    var score = -search(applyMove(game, ordered[i]), depth - 1, -Infinity, -alpha, 1);
-    if (score > best) { best = score; bestMove = ordered[i]; }
-    if (score > alpha) alpha = score;
+  var bestMove = ordered[0];
+  for (var depth = 1; depth <= targetDepth; depth++) {
+    ctx.aborted = false;
+    var alpha = -Infinity;
+    var depthBestScore = -Infinity;
+    var depthBest = null;
+    for (var i = 0; i < ordered.length; i++) {
+      var score = -search(applyMove(game, ordered[i]), depth - 1, -Infinity, -alpha, 1, ctx);
+      if (ctx.aborted) break;
+      if (score > depthBestScore) { depthBestScore = score; depthBest = ordered[i]; }
+      if (score > alpha) alpha = score;
+    }
+    if (ctx.aborted) break;
+    if (depthBest) bestMove = depthBest;
   }
   return bestMove;
 }

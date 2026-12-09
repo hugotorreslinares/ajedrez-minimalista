@@ -43,4 +43,16 @@ assert.strictEqual(findBestMove(mated, 'dificil'), null, 'no move when terminal'
 const easyMove = findBestMove(s, 'facil');
 assert(easyMove && legalMoves(s, easyMove.from.r, easyMove.from.c).some((m) => m.to.r === easyMove.to.r && m.to.c === easyMove.to.c), 'easy returns a legal move');
 
-console.log('ok: 20 opening moves, fools mate, en passant, castling, cpu mate-in-1');
+// Coronación capturando la torre en a8, sin mutar el estado anterior
+s = initialState();
+s = play(s, 'a2', 'a4'); s = play(s, 'b7', 'b5');
+s = play(s, 'a4', 'b5'); s = play(s, 'a7', 'a6');
+s = play(s, 'b5', 'b6'); s = play(s, 'a6', 'a5');
+s = play(s, 'b6', 'b7'); s = play(s, 'a5', 'a4');
+const beforePromo = s;
+s = play(s, 'b7', 'a8');
+assert.strictEqual(beforePromo.board[sq('b7').r][sq('b7').c].type, 'p', 'previous state keeps its pawn');
+assert.strictEqual(s.board[sq('a8').r][sq('a8').c].type, 'q', 'promotion to queen');
+assert.strictEqual(s.board[sq('a8').r][sq('a8').c].color, 'w');
+
+console.log('ok: 20 opening moves, fools mate, en passant, castling, cpu mate-in-1, promotion');
