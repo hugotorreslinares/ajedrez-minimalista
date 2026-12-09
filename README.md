@@ -75,6 +75,13 @@ La forma más ligera de persistencia no local para este proyecto: **cuentas prop
 - La sección «Tu cuenta» solo aparece cuando la dirección que abres usa el servidor relay (local o desplegado). En GitHub Pages sin servidor configurado, el historial queda solo local.
 - Coste: $0 en tu máquina o en un VPS barato (Hetzner/Fly.io con disco persistente). Ojo: en hosts gratuitos con disco efímero (p. ej. Render free) `data/` puede perderse al reiniciar — usa disco persistente o respalda `data/store.json`.
 
+## SEO
+
+El <head> de index.html incluye título y descripción optimizados, canonical, robots, Open Graph completo (título, descripción, URL, imagen 1200x630 con dimensiones y alt), Twitter Card, favicons por tamaño y datos estructurados JSON-LD (WebSite + WebApplication + Person). La raíz pública incluye robots.txt y sitemap.xml.
+
+- Las URLs canónicas y OG apuntan a https://hugotorreslinares.github.io/ajedrez-minimalista/ — si despliegas en otro dominio (Vercel o dominio propio), actualiza canonical, og:url, og:image, el sitemap y el JSON-LD a ese dominio.
+- Google Search Console: agrega la propiedad de la URL, verifica con el método que prefieras (si es por etiqueta meta, pasa el token y se agrega al head), y envía el sitemap.xml. Facebook: usa Sharing Debugger para refrescar la vista previa tras cambiar las etiquetas OG.
+
 ## Guardar y continuar después
 
 - Autosave en localStorage: cada jugada se guarda en tu navegador; al volver, la app ofrece «Continuar» o «Descartar» la partida guardada. Ideal para partidas locales en el mismo dispositivo. Limitación: vive solo en ese navegador/dispositivo.

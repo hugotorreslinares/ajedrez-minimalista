@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hugotorreslinares.github.io/ajedrez-minimalista/sitemap.xml
