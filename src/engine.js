@@ -311,11 +311,17 @@ function findBestMove(game, level) {
     return moves[Math.floor(Math.random() * moves.length)];
   }
   var targetDepth = level === 'facil' ? 1 : level === 'dificil' ? 3 : 2;
+  return rootSearch(game, moves, targetDepth, level === 'dificil' ? 1200 : 600).bestMove;
+}
+
+function rootSearch(game, moves, targetDepth, budgetMs) {
   // Profundización iterativa con límite de tiempo: si se agota, se conserva
   // la mejor jugada de la profundidad completada anterior (nunca se cuelga).
-  var ctx = { nodes: 0, deadline: Date.now() + (level === 'dificil' ? 1200 : 600), aborted: false };
+  var ctx = { nodes: 0, deadline: Date.now() + budgetMs, aborted: false };
   var ordered = orderMoves(game, moves);
+  var side = game.turn === 'w' ? 1 : -1;
   var bestMove = ordered[0];
+  var bestScore = side * evaluate(game.board);
   for (var depth = 1; depth <= targetDepth; depth++) {
     ctx.aborted = false;
     var alpha = -Infinity;
@@ -328,9 +334,20 @@ function findBestMove(game, level) {
       if (score > alpha) alpha = score;
     }
     if (ctx.aborted) break;
-    if (depthBest) bestMove = depthBest;
+    if (depthBest) { bestMove = depthBest; bestScore = depthBestScore; }
   }
-  return bestMove;
+  return { score: bestScore, bestMove: bestMove };
 }
 
-export { GLYPH, LETTER, inBounds, opp, sqName, initialState, findKing, isAttacked, inCheck, legalMoves, allLegalMoves, applyMove, capturedPiece, notation, evaluate, findBestMove };
+// Análisis de una posición: puntuación en centipeones desde el punto de vista
+// del jugador en turno (mate = ±(MATE_SCORE - ply)) y mejor jugada a profundidad 2.
+function analyzePosition(game) {
+  var moves = allLegalMoves(game, game.turn);
+  if (moves.length === 0) {
+    return { score: inCheck(game.board, game.turn) ? -MATE_SCORE : 0, bestMove: null, terminal: true };
+  }
+  var res = rootSearch(game, moves, 2, 500);
+  return { score: res.score, bestMove: res.bestMove, terminal: false };
+}
+
+export { GLYPH, LETTER, inBounds, opp, sqName, initialState, findKing, isAttacked, inCheck, legalMoves, allLegalMoves, applyMove, capturedPiece, notation, evaluate, findBestMove, analyzePosition };

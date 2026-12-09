@@ -3,7 +3,7 @@ import React, { Suspense, useEffect, useMemo, useReducer, useRef, useState } fro
 const Board3D = React.lazy(() => import('./Board3D.jsx'));
 import {
   GLYPH, initialState, legalMoves, allLegalMoves, applyMove,
-  inCheck, notation, capturedPiece, sqName, findKing, findBestMove,
+  inCheck, notation, capturedPiece, sqName, findKing, findBestMove, analyzePosition,
 } from './engine.js';
 
 // Piezas SVG con relleno explícito: blancas rellenas de blanco con borde negro.
@@ -200,6 +200,11 @@ function loadArchive() {
   } catch (e) { return []; }
 }
 
+function analysisSummary(rows) {
+  const count = (label) => rows.filter((r) => r.label === label).length;
+  return 'Mejores: ' + (count('La mejor') + count('Exacta')) + ' · Buenas: ' + count('Buena') + ' · Imprecisiones: ' + count('Imprecisión') + ' · Errores: ' + count('Error') + ' · Graves: ' + count('Grave');
+}
+
 function resultLabel(rec) {
   if (rec.result === 'draw') return 'Empate';
   if (rec.mode === 'local') return rec.result === 'w' ? 'Ganan blancas' : 'Ganan negras';
@@ -328,6 +333,10 @@ export default function App() {
   soundOnRef.current = soundOn;
   const audioCtxRef = useRef(null);
   const outcomeSoundRef = useRef('');
+  const [analysis, setAnalysis] = useState(null);
+  const [analysing, setAnalysing] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState('');
+  const analysisRunRef = useRef(0);
 
   function toggleSound() {
     const next = !soundOn;
@@ -416,6 +425,12 @@ export default function App() {
   if (resignedBy) outcome = { winner: resignedBy === 'w' ? 'b' : 'w' };
   else if (terminal) outcome = { winner: check ? (game.turn === 'w' ? 'b' : 'w') : null };
   const outcomePerspective = mode === 'cpu' ? myColor : mode === 'online' ? myColor : null;
+  const liveEval = useMemo(() => (mode === 'menu' ? null : analyzePosition(game)), [game, mode]);
+  const evalScoreWhite = liveEval ? (game.turn === 'w' ? liveEval.score : -liveEval.score) : 0;
+  const evalPct = !liveEval ? 50 : Math.abs(evalScoreWhite) >= 99000 ? (evalScoreWhite > 0 ? 100 : 0) : Math.round(50 + 50 * (2 / (1 + Math.exp(-0.00368 * evalScoreWhite)) - 1));
+  const evalText = !liveEval ? '' : Math.abs(evalScoreWhite) >= 99000
+    ? ((evalScoreWhite > 0 ? '#' : '-#') + Math.max(1, Math.ceil((100000 - Math.abs(evalScoreWhite)) / 2)))
+    : ((evalScoreWhite > 0 ? '+' : '') + (evalScoreWhite / 100).toFixed(1));
   const outcomeKind = !outcome ? null : outcome.winner === null ? 'draw' : !outcomePerspective ? (outcome.winner === 'w' ? 'white' : 'black') : outcome.winner === outcomePerspective ? 'win' : 'loss';
   const outcomeTitle = outcomeKind === 'win' ? '¡Victoria!' : outcomeKind === 'loss' ? 'Derrota' : outcomeKind === 'draw' ? 'Empate' : outcomeKind === 'white' ? '¡Ganan las blancas!' : outcomeKind === 'black' ? '¡Ganan las negras!' : '';
   const outcomeSub = !outcome ? '' : mode === 'online' ? (whiteName + ' vs ' + blackName + ' · ' + ui.history.length + ' jugadas') : mode === 'cpu' ? ('Contra la computadora · ' + difficultyLabel + ' · ' + ui.history.length + ' jugadas') : (ui.history.length + ' jugadas');
@@ -468,6 +483,10 @@ export default function App() {
   }
 
   function resetBoard() {
+    analysisRunRef.current += 1;
+    setAnalysis(null);
+    setAnalysing(false);
+    setAnalysisProgress('');
     setOpponentName('');
     setResignedBy(null);
     setConfirmResign(false);
@@ -1188,6 +1207,56 @@ export default function App() {
     setOnlineStatus(mode === 'cpu' ? 'Tu turno.' : 'Jugada deshecha.');
   }
 
+  function runAnalysis() {
+    if (!outcome || analysing) return;
+    const runId = analysisRunRef.current + 1;
+    analysisRunRef.current = runId;
+    const coords = ui.coords;
+    const histSnapshot = [...ui.history];
+    const positions = [initialState()];
+    let pos = positions[0];
+    let ok = true;
+    for (const coord of coords) {
+      const mv = findMove(pos, coord.from, coord.to);
+      if (!mv) { ok = false; break; }
+      pos = applyMove(pos, mv);
+      positions.push(pos);
+    }
+    if (!ok || positions.length !== coords.length + 1) {
+      setOnlineStatus('No se pudo analizar esta partida.');
+      return;
+    }
+    setAnalysing(true);
+    setAnalysis(null);
+    setAnalysisProgress('Analizando 0/' + positions.length + '…');
+    (async () => {
+      const analyses = [];
+      for (let i = 0; i < positions.length; i++) {
+        if (analysisRunRef.current !== runId) return;
+        analyses.push(analyzePosition(positions[i]));
+        setAnalysisProgress('Analizando ' + Math.min(i + 1, positions.length) + '/' + positions.length + '…');
+        if (i % 2 === 1) await new Promise((r) => setTimeout(r, 0));
+      }
+      if (analysisRunRef.current !== runId) return;
+      const cap = (v) => Math.max(-1000, Math.min(1000, v));
+      const rows = coords.map((coord, i) => {
+        const best = analyses[i].bestMove;
+        const isBest = !!best && best.from.r === coord.from.r && best.from.c === coord.from.c && best.to.r === coord.to.r && best.to.c === coord.to.c;
+        const loss = Math.max(0, cap(analyses[i].score) - cap(-analyses[i + 1].score));
+        const label = isBest ? 'La mejor' : loss <= 20 ? 'Exacta' : loss <= 50 ? 'Buena' : loss <= 100 ? 'Imprecisión' : loss <= 250 ? 'Error' : 'Grave';
+        return {
+          notation: histSnapshot[i] || '',
+          label,
+          loss: Math.round(loss),
+          bestNotation: isBest ? '' : best ? notation(positions[i], best) : '',
+        };
+      });
+      setAnalysis({ gameId, rows });
+      setAnalysing(false);
+      setAnalysisProgress('');
+    })();
+  }
+
   function handleReset() {
     maybeCloseMobile();
     resetBoard();
@@ -1274,6 +1343,13 @@ export default function App() {
               <div className={'clockrow' + (game.turn === 'b' && !terminal ? ' active' : '')}><span>♚{blackName ? ' ' + blackName : ''}</span><span>{formatClock(clocks.b)}</span></div>
             </div>
             <p className="side-substatus" aria-live="polite">{onlineStatus}</p>
+            <div className="eval-box">
+              <span className="side-label">Evaluación</span>
+              <div className="eval-bar" role="img" aria-label={'Evaluación: ' + evalText}>
+                <div className="eval-white" style={{ width: evalPct + '%' }} />
+              </div>
+              <span className="eval-text">{evalText}{evalScoreWhite > 30 ? ' (blancas)' : evalScoreWhite < -30 ? ' (negras)' : ' (igualado)'}</span>
+            </div>
           </>
         ) : null}
 
@@ -1385,6 +1461,32 @@ export default function App() {
             <button type="button" onClick={goToMenu}><span className="ic">☰</span><span className="label">Menú principal</span></button>
           </nav>
         )}
+
+        {outcome ? (
+          <div className="side-section analysis-box">
+            <span className="side-label">Análisis</span>
+            {analysis && analysis.gameId === gameId ? (
+              analysis.rows.length === 0 ? (
+                <p className="tab-hint">Sin jugadas para analizar.</p>
+              ) : (
+                <>
+                  <p className="analysis-summary">{analysisSummary(analysis.rows)}</p>
+                  <ol className="analysis-list">
+                    {analysis.rows.map((row, i) => (
+                      <li key={i}>
+                        <span>{i + 1}. {row.notation}</span>
+                        <span className={'analysis-label ' + row.label.toLowerCase().replace(/á/g, 'a').replace(/ó/g, 'o').replace(/ /g, '-')}>{row.label}{row.loss ? ' −' + row.loss : ''}</span>
+                        {row.bestNotation ? <span className="analysis-best">mejor: {row.bestNotation}</span> : null}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )
+            ) : (
+              <button type="button" className="primary" onClick={runAnalysis} disabled={analysing}>{analysing ? (analysisProgress || 'Analizando…') : 'Analizar partida'}</button>
+            )}
+          </div>
+        ) : null}
 
         {!isStandalone ? (
           <div className="side-section install-box">

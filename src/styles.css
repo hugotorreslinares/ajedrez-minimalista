@@ -297,6 +297,21 @@ button { font: inherit; }
   font-size: 14px;
 }
 
+.eval-box { display: flex; flex-direction: column; gap: 4px; }
+.eval-bar { height: 12px; border: 1px solid #111; background: #111; display: flex; }
+.eval-white { background: #fff; height: 100%; transition: width 0.3s ease; }
+.eval-text { font-size: 13px; color: #333; font-variant-numeric: tabular-nums; }
+.analysis-summary { margin: 0; font-size: 12px; color: #333; }
+.analysis-list { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.analysis-list li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.analysis-label { font-weight: 650; }
+.analysis-label.la-mejor, .analysis-label.exacta { color: #137333; }
+.analysis-label.buena { color: #333; }
+.analysis-label.imprecision { color: #8a6d1a; }
+.analysis-label.error { color: #b06000; }
+.analysis-label.grave { color: #b00020; }
+.analysis-best { color: #555; font-size: 12px; }
+
 .fs-exit { display: none; }
 
 /* Desktop: sidebar contraída a riel de iconos */
@@ -313,6 +328,8 @@ button { font: inherit; }
   .app:not(.sb-open) .captured-box,
   .app:not(.sb-open) .archive,
   .app:not(.sb-open) .side-footer,
+  .app:not(.sb-open) .eval-box,
+  .app:not(.sb-open) .analysis-box,
   .app:not(.sb-open) .vista-group,
   .app:not(.sb-open) .side-section,
   .app:not(.sb-open) .side-group,

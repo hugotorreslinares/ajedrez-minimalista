@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { initialState, legalMoves, allLegalMoves, applyMove, inCheck, evaluate, findBestMove } from '../src/engine.js';
+import { initialState, legalMoves, allLegalMoves, applyMove, inCheck, evaluate, findBestMove, analyzePosition } from '../src/engine.js';
 
 function sq(s) { return { r: 8 - Number(s[1]), c: 'abcdefgh'.indexOf(s[0]) }; }
 function play(state, from, to) {
@@ -54,5 +54,15 @@ s = play(s, 'b7', 'a8');
 assert.strictEqual(beforePromo.board[sq('b7').r][sq('b7').c].type, 'p', 'previous state keeps its pawn');
 assert.strictEqual(s.board[sq('a8').r][sq('a8').c].type, 'q', 'promotion to queen');
 assert.strictEqual(s.board[sq('a8').r][sq('a8').c].color, 'w');
+
+const initialAnalysis = analyzePosition(initialState());
+assert(Math.abs(initialAnalysis.score) < 80, 'initial analysis near equal');
+assert(initialAnalysis.bestMove, 'initial analysis has a move');
+
+s = initialState();
+s = play(s, 'e2', 'e4'); s = play(s, 'e7', 'e5'); s = play(s, 'f1', 'c4'); s = play(s, 'b8', 'c6'); s = play(s, 'd1', 'h5'); s = play(s, 'g8', 'f6');
+const mateAnalysis = analyzePosition(s);
+assert(mateAnalysis.score >= 99000, 'analysis sees mate in 1, got ' + mateAnalysis.score);
+assert.deepStrictEqual(mateAnalysis.bestMove.to, sq('f7'));
 
 console.log('ok: 20 opening moves, fools mate, en passant, castling, cpu mate-in-1, promotion');
