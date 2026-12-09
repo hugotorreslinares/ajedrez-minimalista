@@ -1,5 +1,5 @@
 // Service worker mínimo: la app funciona sin conexión una vez visitada.
-const CACHE = 'ajedrez-v1';
+const CACHE = 'ajedrez-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -19,18 +19,18 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
+  // Network-first: tras un nuevo deploy, el index y los assets nuevos se usan
+  // al instante (nada de servir un index viejo cuyo JS ya no existe en el
+  // servidor). La caché queda como respaldo sin conexión.
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached || caches.match('./index.html'));
-      return cached || network;
-    })
+    fetch(request)
+      .then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
   );
 });
