@@ -56,7 +56,7 @@ Elige dificultad (Fácil, Normal o Difícil) y pulsa «Contra la computadora». 
 - Normal: profundidad 2 con poda alpha-beta.
 - Difícil: profundidad 3 con poda alpha-beta y ordenación de capturas (respuesta típica < 1 s).
 
-El motor evalúa material y posición (caballos al centro, peones que avanzan, torre en columna abierta, rey en esquina...). La evaluación y búsqueda viven en src/engine.js (evaluate, findBestMove).
+Elige jugar con blancas o negras, deshaz tu última jugada (en CPU deshace también la respuesta de la computadora) y activa/desactiva el sonido de jugadas, capturas, jaque y fin de partida (WebAudio, sin archivos). El motor evalúa material y posición (caballos al centro, peones que avanzan, torre en columna abierta, rey en esquina...). La evaluación y búsqueda viven en src/engine.js (evaluate, findBestMove).
 
 ## Partidas terminadas
 

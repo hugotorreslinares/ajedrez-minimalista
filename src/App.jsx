@@ -320,6 +320,22 @@ export default function App() {
   const [animations, setAnimations] = useState([]);
   const animIdRef = useRef(0);
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
+  const [cpuColor, setCpuColor] = useState('w');
+  const [soundOn, setSoundOn] = useState(() => {
+    try { return localStorage.getItem('ajedrez-sonido') !== '0'; } catch (e) { return true; }
+  });
+  const soundOnRef = useRef(soundOn);
+  soundOnRef.current = soundOn;
+  const audioCtxRef = useRef(null);
+  const outcomeSoundRef = useRef('');
+
+  function toggleSound() {
+    const next = !soundOn;
+    setSoundOn(next);
+    soundOnRef.current = next;
+    try { localStorage.setItem('ajedrez-sonido', next ? '1' : '0'); } catch (e) { /* noop */ }
+    if (next) setTimeout(() => playMoveSound('move'), 30);
+  }
   const [view3d, setView3d] = useState(() => {
     try { return localStorage.getItem('ajedrez-vista-3d') === '1'; } catch (e) { return false; }
   });
@@ -399,7 +415,7 @@ export default function App() {
   let outcome = null;
   if (resignedBy) outcome = { winner: resignedBy === 'w' ? 'b' : 'w' };
   else if (terminal) outcome = { winner: check ? (game.turn === 'w' ? 'b' : 'w') : null };
-  const outcomePerspective = mode === 'cpu' ? 'w' : mode === 'online' ? myColor : null;
+  const outcomePerspective = mode === 'cpu' ? myColor : mode === 'online' ? myColor : null;
   const outcomeKind = !outcome ? null : outcome.winner === null ? 'draw' : !outcomePerspective ? (outcome.winner === 'w' ? 'white' : 'black') : outcome.winner === outcomePerspective ? 'win' : 'loss';
   const outcomeTitle = outcomeKind === 'win' ? '¡Victoria!' : outcomeKind === 'loss' ? 'Derrota' : outcomeKind === 'draw' ? 'Empate' : outcomeKind === 'white' ? '¡Ganan las blancas!' : outcomeKind === 'black' ? '¡Ganan las negras!' : '';
   const outcomeSub = !outcome ? '' : mode === 'online' ? (whiteName + ' vs ' + blackName + ' · ' + ui.history.length + ' jugadas') : mode === 'cpu' ? ('Contra la computadora · ' + difficultyLabel + ' · ' + ui.history.length + ' jugadas') : (ui.history.length + ' jugadas');
@@ -432,7 +448,7 @@ export default function App() {
     setFlipped(!!savedGame.flipped);
     if (savedGame.mode === 'cpu') {
       setMode('cpu');
-      setMyColor('w');
+      setMyColor(savedGame.myColor || 'w');
       setOnlineStatus('Contra la computadora · ' + difficultyLabel);
     } else if (savedGame.mode === 'online') {
       setMode('local');
@@ -482,7 +498,7 @@ export default function App() {
       endedAt: new Date().toISOString(),
       startedAt: new Date(startedAtRef.current).toISOString(),
       mode: mode === 'cpu' ? 'cpu' : isOnline ? 'online' : 'local',
-      myColor: mode === 'cpu' ? 'w' : isOnline ? myColor : null,
+      myColor: mode === 'cpu' ? myColor : isOnline ? myColor : null,
       difficulty: mode === 'cpu' ? difficulty : null,
       result,
       movesTotal: ui.history.length,
@@ -513,6 +529,38 @@ export default function App() {
     if (conn && conn.open) { try { conn.send(data); } catch (e) { /* sin conexión */ } }
   }
 
+  function playMoveSound(kind) {
+    if (!soundOnRef.current) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtxRef.current) audioCtxRef.current = new AC();
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') ctx.resume();
+      const tone = (freq, dur, type, gain, delay) => {
+        const t = ctx.currentTime + (delay || 0);
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.value = freq;
+        g.gain.setValueAtTime(gain || 0.12, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      };
+      if (kind === 'capture') { tone(180, 0.12, 'square', 0.14); tone(90, 0.18, 'square', 0.12, 0.02); }
+      else if (kind === 'check') { tone(880, 0.14, 'sine', 0.14); tone(880, 0.14, 'sine', 0.14, 0.12); }
+      else if (kind === 'castle') { tone(520, 0.09, 'sine', 0.12); tone(660, 0.12, 'sine', 0.12, 0.08); }
+      else if (kind === 'win') { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'sine', 0.12, i * 0.11)); }
+      else if (kind === 'lose') { [392, 330, 262].forEach((f, i) => tone(f, 0.2, 'sine', 0.12, i * 0.13)); }
+      else if (kind === 'draw') { tone(440, 0.2, 'sine', 0.12); tone(440, 0.25, 'sine', 0.1, 0.15); }
+      else tone(440, 0.07, 'sine', 0.08);
+      if (navigator.vibrate) navigator.vibrate(kind === 'capture' ? [25] : kind === 'check' ? [15, 40, 15] : 10);
+    } catch (e) { /* sin audio */ }
+  }
+
   function dispatchMoveWithAnimation(move, gameSnapshot) {
     const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduced) {
@@ -540,6 +588,13 @@ export default function App() {
       }
       if (entries.length) setAnimations((prev) => [...prev, ...entries]);
     }
+    try {
+      const nextGame = applyMove(gameSnapshot, move);
+      if (allLegalMoves(nextGame, nextGame.turn).length > 0) {
+        const capturedNow = capturedPiece(gameSnapshot, move);
+        playMoveSound(capturedNow ? 'capture' : move.castle ? 'castle' : inCheck(nextGame.board, nextGame.turn) ? 'check' : 'move');
+      }
+    } catch (e) { /* sin audio */ }
     dispatch({ type: 'APPLY', move });
   }
 
@@ -870,13 +925,14 @@ export default function App() {
     });
   }
 
-  function startCpu() {
+  function startCpu(colorOverride) {
+    const human = (typeof colorOverride === 'string' && colorOverride) || cpuColor;
     cleanupPeer();
     maybeCloseMobile();
     setMode('cpu');
     setIsOnline(false);
-    setMyColor('w');
-    setFlipped(false);
+    setMyColor(human);
+    setFlipped(human === 'b');
     setRoomCode(null);
     resetBoard();
     setOnlineStatus('Contra la computadora · ' + difficultyLabel);
@@ -884,7 +940,7 @@ export default function App() {
 
   // Turno de la computadora: tras una pausa breve, responde según dificultad.
   useEffect(() => {
-    if (mode !== 'cpu' || game.turn !== 'b' || terminal) return;
+    if (mode !== 'cpu' || game.turn === myColor || terminal) return;
     setOnlineStatus('La computadora está pensando…');
     const timer = setTimeout(() => {
       const move = findBestMove(game, difficulty);
@@ -895,7 +951,7 @@ export default function App() {
       }
     }, 450);
     return () => clearTimeout(timer);
-  }, [mode, game, difficulty, terminal]);
+  }, [mode, game, difficulty, terminal, myColor]);
 
   function playLocal() {
     cleanupPeer();
@@ -1103,12 +1159,33 @@ export default function App() {
       if (!wsOpen && (!connRef.current || !connRef.current.open)) { setOnlineStatus('Esperando conexión con tu rival…'); return; }
       if (game.turn !== myColor) return;
     }
-    if (mode === 'cpu' && game.turn !== 'w') return;
+    if (mode === 'cpu' && game.turn !== myColor) return;
     const move = selectedMoves.find((m) => m.to.r === r && m.to.c === c);
     if (move) { doMove(move); return; }
     const piece = game.board[r][c];
-    if (piece && piece.color === game.turn && (!isOnline || piece.color === myColor) && (mode !== 'cpu' || piece.color === 'w')) setSelected({ r, c });
+    if (piece && piece.color === game.turn && (!isOnline || piece.color === myColor) && (mode !== 'cpu' || piece.color === myColor)) setSelected({ r, c });
     else setSelected(null);
+  }
+
+  // Sonido de fin de partida (victoria/derrota/tablas), una vez por partida.
+  useEffect(() => {
+    if (!outcomeKind) { outcomeSoundRef.current = ''; return; }
+    const key = gameId + '-' + outcomeKind;
+    if (outcomeSoundRef.current === key) return;
+    outcomeSoundRef.current = key;
+    playMoveSound(outcomeKind === 'win' || outcomeKind === 'white' ? 'win' : outcomeKind === 'loss' || outcomeKind === 'black' ? 'lose' : 'draw');
+  }, [outcomeKind, gameId]);
+
+  function undoMoves() {
+    if (mode === 'online' || ui.coords.length === 0) return;
+    const remove = mode === 'cpu'
+      ? (game.turn === myColor ? Math.min(2, ui.coords.length) : 1)
+      : 1;
+    if (remove <= 0) return;
+    setAnimations([]);
+    setSelected(null);
+    dispatch({ type: 'REBUILD', coords: ui.coords.slice(0, ui.coords.length - remove) });
+    setOnlineStatus(mode === 'cpu' ? 'Tu turno.' : 'Jugada deshecha.');
   }
 
   function handleReset() {
@@ -1189,6 +1266,7 @@ export default function App() {
           </div>
         </div>
 
+        <button type="button" className="ghost-btn sound-toggle" aria-pressed={soundOn} onClick={toggleSound}><span className="ic">{soundOn ? '🔊' : '🔇'}</span><span className="label">{soundOn ? 'Sonido activado' : 'Sonido desactivado'}</span></button>
         {mode !== 'menu' ? (
           <>
             <div className="clocks" aria-label="Reloj de la partida">
@@ -1231,8 +1309,13 @@ export default function App() {
 
             {navTab === 'cpu' ? (
               <div className="side-section">
-                <p className="tab-hint">Juegas con blancas.</p>
+                <p className="tab-hint">Juegas con {cpuColor === 'w' ? 'blancas' : 'negras'}.</p>
                 <div className="diff-row">{difficultyButtons}</div>
+                <span className="side-label">Juegas con</span>
+                <div className="diff-row">
+                  <button type="button" className={'diff-btn' + (cpuColor === 'w' ? ' active' : '')} aria-pressed={cpuColor === 'w'} onClick={() => setCpuColor('w')}>Blancas</button>
+                  <button type="button" className={'diff-btn' + (cpuColor === 'b' ? ' active' : '')} aria-pressed={cpuColor === 'b'} onClick={() => setCpuColor('b')}>Negras</button>
+                </div>
                 <button type="button" className="primary" onClick={startCpu}>Jugar</button>
               </div>
             ) : null}
@@ -1271,6 +1354,9 @@ export default function App() {
           </>
         ) : (
           <nav className="side-nav" aria-label="Opciones de la partida">
+            {(mode === 'cpu' || mode === 'local') && ui.history.length > 0 ? (
+              <button type="button" onClick={undoMoves}><span className="ic">↶</span><span className="label">Deshacer jugada</span></button>
+            ) : null}
             <button type="button" onClick={handleReset}><span className="ic">↺</span><span className="label">Nueva partida</span></button>
             <button type="button" onClick={() => setFlipped((f) => !f)}><span className="ic">⇕</span><span className="label">Girar tablero</span></button>
             {mode === 'online' && isOnline && !resignedBy ? (
