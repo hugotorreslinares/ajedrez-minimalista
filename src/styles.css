@@ -88,6 +88,7 @@ button { font: inherit; }
 .ghost-btn { align-self: flex-start; border: 0; background: transparent; color: #333; text-decoration: underline; padding: 4px 2px; cursor: pointer; font-size: 14px; }
 
 .room-code-box strong { font-size: 24px; letter-spacing: 0.16em; }
+.invite-link { font-size: 12px; overflow-wrap: anywhere; border: 1px solid #111; background: #fff; padding: 6px; }
 .room-code-box button { padding: 7px 10px; border: 1px solid #111; background: #111; color: #fff; cursor: pointer; }
 .save-box { display: flex; flex-wrap: wrap; gap: 6px; border: 1px solid #111; padding: 8px; font-size: 13px; }
 .save-box span { flex-basis: 100%; }

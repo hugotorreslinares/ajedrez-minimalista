@@ -135,6 +135,11 @@ const ARCHIVE_KEY = 'ajedrez-archivo-v1';
 
 function newGameId() { return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
+function invitationLink(code) {
+  if (typeof window === 'undefined' || !code) return '';
+  return window.location.href.split('#')[0].split('?')[0] + '?code=' + code;
+}
+
 function formatClock(sec) {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -566,8 +571,8 @@ export default function App() {
     });
   }
 
-  function joinGame() {
-    const code = joinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  function joinGame(codeOverride) {
+    const code = String(codeOverride || joinCode).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 6) { setOnlineStatus('Ingresa un código de 6 caracteres.'); return; }
     cleanupPeer();
     maybeCloseMobile();
@@ -680,6 +685,19 @@ export default function App() {
     setOnlineStatus('Elige cómo jugar.');
   }
 
+  // Enlace de invitación (?code=XXXXXX): unirse automáticamente al abrirlo.
+  const autoJoinRef = useRef(false);
+  useEffect(() => {
+    if (autoJoinRef.current) return;
+    const codeFromUrl = joinCode;
+    if (codeFromUrl && codeFromUrl.length === 6) {
+      autoJoinRef.current = true;
+      setNavTab('online');
+      joinGame(codeFromUrl);
+    }
+    // Solo al montar: joinCode inicial ya viene de la URL.
+  }, []);
+
   function handleSquare(r, c) {
     if (terminal) return;
     if (mode === 'online' && !isOnline) return; // esperando conexión: aún no se mueve
@@ -707,9 +725,21 @@ export default function App() {
 
   function copyCode() {
     if (!roomCode) return;
-    const done = () => setOnlineStatus('Código copiado: ' + roomCode);
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(roomCode).then(done, done);
-    else done();
+    const link = invitationLink(roomCode);
+    const copied = () => setOnlineStatus('Enlace copiado. Compártelo con tu rival: solo tiene que abrirlo.');
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = link;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        copied();
+      } catch (e) { setOnlineStatus('Copia el enlace manualmente: ' + link); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(copied, fallback);
+    else fallback();
   }
 
   const rows = Array.from({ length: 8 }, (_, i) => (flipped ? 7 - i : i));
@@ -794,7 +824,7 @@ export default function App() {
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
                     onKeyDown={(e) => { if (e.key === 'Enter') joinGame(); }}
                   />
-                  <button type="button" onClick={joinGame}>Unirse</button>
+                  <button type="button" onClick={() => joinGame()}>Unirse</button>
                 </div>
               </div>
             ) : null}
@@ -841,9 +871,10 @@ export default function App() {
 
         {mode === 'online' && roomCode ? (
           <div className="side-section room-code-box">
-            <span className="label side-label">Código para tu rival</span>
-            <strong>{roomCode}</strong>
-            <button type="button" onClick={copyCode}>Copiar</button>
+            <span className="label side-label">Envía este enlace a tu rival</span>
+            <span className="invite-link">{invitationLink(roomCode)}</span>
+            <button type="button" onClick={copyCode}>Copiar enlace</button>
+            <span className="tab-hint">Solo tiene que abrirlo para unirse: no necesita escribir nada.</span>
           </div>
         ) : null}
 
