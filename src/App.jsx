@@ -67,6 +67,28 @@ function PieceIcon({ piece }) {
   );
 }
 
+function squareStyle(sq, flipped) {
+  const x = flipped ? 7 - sq.c : sq.c;
+  const y = flipped ? 7 - sq.r : sq.r;
+  return { left: (x * 12.5) + '%', top: (y * 12.5) + '%' };
+}
+
+function AnimatedPiece({ piece, from, to, flipped, onDone }) {
+  const [pos, setPos] = useState(from);
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => { raf2 = requestAnimationFrame(() => setPos(to)); });
+    const timer = setTimeout(onDone, 280);
+    return () => { cancelAnimationFrame(raf1); if (raf2) cancelAnimationFrame(raf2); clearTimeout(timer); };
+    // Solo al montar: from/to son de la jugada que originó la animación.
+  }, []);
+  return (
+    <span className="anim-piece" style={squareStyle(pos, flipped)}>
+      <PieceIcon piece={piece} />
+    </span>
+  );
+}
+
 function renderCaptured(list) {
   const types = ['k', 'q', 'r', 'b', 'n', 'p'];
   const whiteGlyphs = [GLYPH.wk, GLYPH.wq, GLYPH.wr, GLYPH.wb, GLYPH.wn, GLYPH.wp];
@@ -229,6 +251,8 @@ export default function App() {
   const [savedGame, setSavedGame] = useState(loadSavedGame);
   const [archive, setArchive] = useState(loadArchive);
   const [showArchive, setShowArchive] = useState(false);
+  const [animations, setAnimations] = useState([]);
+  const animIdRef = useRef(0);
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
   const [showInstallHelp, setShowInstallHelp] = useState(false);
   const [isStandalone] = useState(() => typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || !!window.navigator.standalone));
@@ -381,9 +405,39 @@ export default function App() {
     if (conn && conn.open) { try { conn.send(data); } catch (e) { /* sin conexión */ } }
   }
 
+  function dispatchMoveWithAnimation(move, gameSnapshot) {
+    const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced) {
+      const entries = [];
+      const movingPiece = gameSnapshot.board[move.from.r][move.from.c];
+      const captured = capturedPiece(gameSnapshot, move);
+      if (movingPiece) {
+        animIdRef.current += 1;
+        entries.push({
+          key: 'a' + animIdRef.current,
+          piece: { type: movingPiece.type, color: movingPiece.color },
+          from: { r: move.from.r, c: move.from.c },
+          to: { r: move.to.r, c: move.to.c },
+          captured: captured ? { piece: { type: captured.type, color: captured.color }, at: move.enPassant ? { r: move.from.r, c: move.to.c } : { r: move.to.r, c: move.to.c } } : null,
+        });
+      }
+      if (move.castle) {
+        const rookFrom = move.castle === 'K' ? { r: move.to.r, c: 7 } : { r: move.to.r, c: 0 };
+        const rookTo = move.castle === 'K' ? { r: move.to.r, c: 5 } : { r: move.to.r, c: 3 };
+        const rookPiece = gameSnapshot.board[rookFrom.r][rookFrom.c];
+        if (rookPiece) {
+          animIdRef.current += 1;
+          entries.push({ key: 'a' + animIdRef.current, piece: { type: rookPiece.type, color: rookPiece.color }, from: rookFrom, to: rookTo, captured: null });
+        }
+      }
+      if (entries.length) setAnimations((prev) => [...prev, ...entries]);
+    }
+    dispatch({ type: 'APPLY', move });
+  }
+
   function doMove(move) {
     const coords = { from: { r: move.from.r, c: move.from.c }, to: { r: move.to.r, c: move.to.c } };
-    dispatch({ type: 'APPLY', move });
+    dispatchMoveWithAnimation(move, game);
     setSelected(null);
     if (onlineRef.current) sendData({ type: 'move', move: coords });
   }
@@ -405,7 +459,7 @@ export default function App() {
       startOnlineGame(data.color || 'b', data.moves);
     } else if (data.type === 'move' && data.move) {
       const move = findMove(uiRef.current.game, data.move.from, data.move.to);
-      if (move) { dispatch({ type: 'APPLY', move }); setSelected(null); }
+      if (move) { dispatchMoveWithAnimation(move, uiRef.current.game); setSelected(null); }
       else { sendData({ type: 'resync-request' }); setOnlineStatus('Movimiento rival no calzó. Sincronizando partida…'); }
     } else if (data.type === 'resync-request') {
       sendData({ type: 'moves', moves: uiRef.current.coords });
@@ -553,7 +607,7 @@ export default function App() {
     const timer = setTimeout(() => {
       const move = findBestMove(game, difficulty);
       if (move) {
-        dispatch({ type: 'APPLY', move });
+        dispatchMoveWithAnimation(move, game);
         setSelected(null);
         setOnlineStatus('Tu turno.');
       }
@@ -842,10 +896,20 @@ export default function App() {
                 key={sqName(r, c)} type="button" className={className} aria-label={sqName(r, c)}
                 onClick={() => handleSquare(r, c)}
               >
-                {piece ? <PieceIcon piece={piece} /> : null}
+                {piece && !animations.some((a) => a.to.r === r && a.to.c === c) ? <PieceIcon piece={piece} /> : null}
               </button>
             );
           }))}
+          {animations.map((a) => (
+            <React.Fragment key={a.key}>
+              {a.captured ? (
+                <span className="captured-under" style={squareStyle(a.captured.at, flipped)}>
+                  <PieceIcon piece={a.captured.piece} />
+                </span>
+              ) : null}
+              <AnimatedPiece piece={a.piece} from={a.from} to={a.to} flipped={flipped} onDone={() => setAnimations((prev) => prev.filter((x) => x.key !== a.key))} />
+            </React.Fragment>
+          ))}
         </div>
         <ol className="history" aria-label="Movimientos">{historyRows}</ol>
       </section>

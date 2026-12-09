@@ -123,6 +123,7 @@ button { font: inherit; }
   gap: 6px;
 }
 .board {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   width: var(--board);
@@ -157,6 +158,26 @@ button { font: inherit; }
 }
 .square.in-check { box-shadow: inset 0 0 0 4px #b00020; }
 .square svg { width: 80%; height: 80%; pointer-events: none; }
+.anim-piece {
+  position: absolute;
+  z-index: 5;
+  width: 12.5%;
+  height: 12.5%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: left 220ms ease, top 220ms ease;
+  will-change: left, top;
+}
+.captured-under {
+  position: absolute;
+  z-index: 4;
+  width: 12.5%;
+  height: 12.5%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
 .square:focus-visible { outline: 3px solid #111; outline-offset: -3px; }
 .history {
   width: var(--board);
