@@ -123,9 +123,10 @@ function genCode() {
 const ENV_RELAY_URL = (import.meta.env && import.meta.env.VITE_RELAY_URL) || null;
 function relayUrlForPage() {
   if (ENV_RELAY_URL) return ENV_RELAY_URL;
-  if (typeof window !== 'undefined' && window.location.port === '3000') {
-    return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + window.location.host + '/ws';
-  }
+  // El servidor relay inyecta esta marca en el HTML que sirve: solo esas
+  // páginas usan WebSocket; el resto usa PeerJS. Así no se mezclan transportes
+  // por servir dist/ en el puerto 3000 con otro servidor estático.
+  if (typeof window !== 'undefined' && window.__RELAY_WS__) return window.__RELAY_WS__;
   return null;
 }
 
@@ -547,7 +548,11 @@ export default function App() {
       if (connRef.current && connRef.current.open) { try { conn.close(); } catch (e) { /* noop */ } return; }
       bindConnection(conn);
       let started = false;
+      const stuckTimer = setTimeout(() => {
+        if (!started) setOnlineStatus('Tu rival lo intenta, pero la conexión no abre. Revisa que ambos abrieron la misma dirección (URL) en Chrome, Edge o Firefox, sin navegadores integrados ni incógnito.');
+      }, 12000);
       conn.on('open', () => {
+        clearTimeout(stuckTimer);
         if (started) return;
         started = true;
         startOnlineGame('w');
@@ -578,7 +583,7 @@ export default function App() {
       const conn = peer.connect(PEER_PREFIX + code, { reliable: true, config: ICE_CONFIG });
       bindConnection(conn);
       joinTimerRef.current = setTimeout(() => {
-        if (!onlineRef.current) setOnlineStatus('No se encontró la partida ' + code + '. Revisa el código e intenta de nuevo.');
+        if (!onlineRef.current) setOnlineStatus('No se encontró la partida ' + code + ' en esta dirección. Tu rival y tú deben abrir exactamente la misma URL (no mezclar localhost con GitHub Pages), en Chrome, Edge o Firefox.');
       }, 10000);
       conn.on('open', () => { setOnlineStatus('Conectado. Esperando inicio de tu rival…'); });
     });
@@ -656,13 +661,13 @@ export default function App() {
 
   // Reloj de la partida: corre para el jugador en turno, sin contar antes de la primera jugada ni al terminar.
   useEffect(() => {
-    if (mode === 'menu' || terminal || ui.history.length === 0) return;
+    if (mode === 'menu' || terminal || ui.history.length === 0 || (mode === 'online' && !isOnline)) return;
     const turn = game.turn;
     const timer = setInterval(() => {
       setClocks((prev) => ({ w: prev.w, b: prev.b, [turn]: prev[turn] + 1 }));
     }, 1000);
     return () => clearInterval(timer);
-  }, [mode, terminal, ui.history.length, game.turn]);
+  }, [mode, terminal, ui.history.length, game.turn, isOnline]);
 
   function goToMenu() {
     maybeCloseMobile();
@@ -677,6 +682,7 @@ export default function App() {
 
   function handleSquare(r, c) {
     if (terminal) return;
+    if (mode === 'online' && !isOnline) return; // esperando conexión: aún no se mueve
     if (isOnline) {
       const wsOpen = wsRef.current && wsRef.current.readyState === 1;
       if (!wsOpen && (!connRef.current || !connRef.current.open)) { setOnlineStatus('Esperando conexión con tu rival…'); return; }
@@ -778,6 +784,7 @@ export default function App() {
             {navTab === 'online' ? (
               <div className="side-section">
                 <p className="tab-hint">Crea una partida y comparte el código, o únete con el de un amigo.</p>
+                <p className="tab-hint">{relayUrlForPage() ? 'Esta dirección usa el servidor de partidas.' : 'Esta dirección usa conexión directa entre navegadores (PeerJS). Ambos jugadores deben abrir la misma dirección.'}</p>
                 <button type="button" className="primary" onClick={createGame}>Crear partida</button>
                 <p className="or">o únete con un código</p>
                 <div className="row">

@@ -36,6 +36,12 @@ const server = http.createServer((req, res) => {
     res.end('404 — ejecuta primero: npm run build');
     return;
   }
+  if (rel === 'index.html') {
+    const html = fs.readFileSync(filePath, 'utf8').replace('</head>', '<script>window.__RELAY_WS__ = "ws://" + window.location.host + "/ws";</script></head>');
+    res.writeHead(200, { 'Content-Type': MIME['.html'] });
+    res.end(html);
+    return;
+  }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' });
   fs.createReadStream(filePath).pipe(res);
 });
@@ -116,7 +122,7 @@ wss.on('connection', (ws) => {
     } else if (msg.action === 'join' && msg.code) {
       const room = rooms.get(msg.code);
       if (!room) {
-        send(ws, { action: 'error', message: 'Código no encontrado. Revisa el código e intenta de nuevo.' });
+        send(ws, { action: 'error', message: 'Código no encontrado en este servidor. Revisa el código o pide a tu rival que abra exactamente esta misma dirección (URL).' });
         return;
       }
       const pid = msg.playerId || null;
