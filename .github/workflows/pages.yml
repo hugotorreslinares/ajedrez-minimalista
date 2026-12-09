@@ -25,6 +25,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Opcional: URL pública del servidor relay (wss://.../ws) para tener
+          # cuentas e historial en la nube también desde GitHub Pages.
+          # Settings → Secrets and variables → Actions → Variables.
+          VITE_RELAY_URL: ${{ vars.VITE_RELAY_URL }}
       - uses: actions/configure-pages@v5
         with:
           enablement: true
