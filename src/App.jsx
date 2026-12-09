@@ -900,6 +900,7 @@ export default function App() {
 
         {mode === 'menu' ? (
           <>
+            <p className="panel-status" aria-live="polite">{onlineStatus}</p>
             <nav className="side-nav" aria-label="Modo de juego">
               <button type="button" className={navTab === 'cpu' ? 'active' : ''} aria-pressed={navTab === 'cpu'} onClick={() => setNavTab('cpu')}><span className="ic">⚙</span><span className="label">Computadora</span></button>
               <button type="button" className={navTab === 'online' ? 'active' : ''} aria-pressed={navTab === 'online'} onClick={() => setNavTab('online')}><span className="ic">◎</span><span className="label">Online</span></button>
@@ -942,7 +943,6 @@ export default function App() {
               </div>
             ) : null}
 
-            <p className="panel-status" aria-live="polite">{onlineStatus}</p>
             <button type="button" className="ghost-btn" aria-pressed={showArchive} onClick={() => setShowArchive((v) => !v)}>
               {showArchive ? 'Ocultar partidas' : 'Partidas terminadas'} ({archive.length})
             </button>
