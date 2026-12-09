@@ -169,6 +169,20 @@ function cleanUrlCode() {
   try { window.history.replaceState(null, '', window.location.pathname); } catch (e) { /* noop */ }
 }
 
+function publicShareUrl() {
+  try {
+    const u = new URL(window.location.href);
+    if (u.hostname === '127.0.0.1' || u.hostname === 'localhost') {
+      return 'https://hugotorreslinares.github.io/ajedrez-minimalista/';
+    }
+    u.search = '';
+    u.hash = '';
+    return u.href;
+  } catch (e) {
+    return 'https://hugotorreslinares.github.io/ajedrez-minimalista/';
+  }
+}
+
 function invitationLink(code) {
   if (typeof window === 'undefined' || !code) return '';
   return window.location.href.split('#')[0].split('?')[0] + '?code=' + code;
@@ -1022,7 +1036,7 @@ export default function App() {
   }
 
   async function shareResult() {
-    const url = window.location.href.split('#')[0].split('?')[0];
+    const url = publicShareUrl();
     const text = buildShareText();
     let file = null;
     try {
@@ -1036,8 +1050,13 @@ export default function App() {
     if (navigator.share) {
       try { await navigator.share(shareData); return; } catch (e) { if (e && e.name === 'AbortError') return; }
     }
-    const fb = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url) + '&quote=' + encodeURIComponent(text + ' ' + url);
+    // Fallback (escritorio): Facebook no acepta adjuntar la imagen generada
+    // por URL; se copia el texto y se abre el diálogo con la URL pública
+    // (así sí muestra la imagen de vista previa del sitio).
+    try { await navigator.clipboard.writeText(text + ' ' + url); } catch (e) { /* noop */ }
+    const fb = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url);
     window.open(fb, '_blank', 'noopener,width=640,height=560');
+    setOnlineStatus('Texto copiado: pégalo en Facebook (Ctrl+V) y adjunta la imagen de la partida.');
   }
 
   function playAgain() {
@@ -1384,6 +1403,9 @@ export default function App() {
               <button type="button" className="primary" onClick={playAgain}>Volver a jugar</button>
               <button type="button" onClick={shareResult}>Compartir</button>
             </div>
+            {sharePreview ? (
+              <a className="download-link" href={sharePreview} download="partida-final.png">Descargar imagen de la partida</a>
+            ) : null}
           </div>
         </div>
       ) : null}

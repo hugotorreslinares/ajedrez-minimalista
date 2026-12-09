@@ -283,6 +283,7 @@ button { font: inherit; }
 .result-actions { display: flex; gap: 8px; margin-top: 14px; }
 .result-actions button { flex: 1; padding: 11px 10px; border: 1px solid #111; background: #fff; color: #111; cursor: pointer; font-size: 15px; }
 .result-actions .primary { background: #111; color: #fff; }
+.download-link { display: block; margin-top: 10px; font-size: 13px; color: #333; }
 .result-close {
   position: absolute;
   top: 8px;
