@@ -140,6 +140,10 @@ const ARCHIVE_KEY = 'ajedrez-archivo-v1';
 
 function newGameId() { return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
+function cleanUrlCode() {
+  try { window.history.replaceState(null, '', window.location.pathname); } catch (e) { /* noop */ }
+}
+
 function invitationLink(code) {
   if (typeof window === 'undefined' || !code) return '';
   return window.location.href.split('#')[0].split('?')[0] + '?code=' + code;
@@ -405,7 +409,7 @@ export default function App() {
   useEffect(() => {
     if ((!terminal && !resignedBy) || archivedRef.current === gameId) return;
     const result = resignedBy ? (resignedBy === 'w' ? 'b' : 'w') : check ? (game.turn === 'w' ? 'b' : 'w') : 'draw';
-    const signature = result + '|' + ui.history.join(' ') + '|' + (resignedBy ? 'resign:' + resignedBy : 'mate') + '|' + (mode === 'online' ? whiteName + ' vs ' + blackName : '');
+    const signature = result + '|' + ui.history.join(' ') + '|' + (resignedBy ? 'resign:' + resignedBy : 'mate') + '|' + (mode === 'online' ? whiteName + ' vs ' + blackName : '') + '|' + new Date().toISOString().slice(0, 10);
     archivedRef.current = gameId;
     if (archive.some((r) => r.signature === signature)) return;
     const record = {
@@ -425,6 +429,13 @@ export default function App() {
     };
     setArchive((prev) => (prev.some((r) => r.id === gameId || r.signature === signature) ? prev : [...prev, record]));
   }, [terminal, check, game, ui, gameId, mode, isOnline, myColor, difficulty, archive, resignedBy, whiteName, blackName, playerName]);
+
+  // Tras archivar la renuncia, salir de la sala: URL sin código y al menú,
+  // para poder crear otra partida o usar otro modo sin quedar ligado a esta.
+  useEffect(() => {
+    if (!resignedBy || mode !== 'online' || archivedRef.current !== gameId) return;
+    goToMenu();
+  }, [resignedBy, mode, gameId]);
 
   function deleteRecord(id) {
     setArchive((prev) => prev.filter((r) => r.id !== id));
@@ -748,6 +759,7 @@ export default function App() {
   }, [mode, terminal, resignedBy, ui.history.length, game.turn, isOnline]);
 
   function goToMenu() {
+    if (mode === 'online') cleanUrlCode();
     maybeCloseMobile();
     setShowGameMenu(false);
     cleanupPeer();
@@ -785,6 +797,7 @@ export default function App() {
     setResignedBy(myColor);
     setConfirmResign(false);
     sendData({ type: 'resign' });
+    cleanUrlCode();
     setOnlineStatus('Has terminado la partida. Gana tu rival.');
   }
 
@@ -930,12 +943,15 @@ export default function App() {
             ) : null}
 
             <p className="panel-status" aria-live="polite">{onlineStatus}</p>
+            <button type="button" className="ghost-btn" aria-pressed={showArchive} onClick={() => setShowArchive((v) => !v)}>
+              {showArchive ? 'Ocultar partidas' : 'Partidas terminadas'} ({archive.length})
+            </button>
           </>
         ) : (
           <nav className="side-nav" aria-label="Opciones de la partida">
             <button type="button" onClick={handleReset}><span className="ic">↺</span><span className="label">Nueva partida</span></button>
             <button type="button" onClick={() => setFlipped((f) => !f)}><span className="ic">⇕</span><span className="label">Girar tablero</span></button>
-            {mode === 'online' && !resignedBy ? (
+            {mode === 'online' && isOnline && !resignedBy ? (
               confirmResign ? (
                 <div className="side-group">
                   <span className="label side-label">¿Terminar la partida? Perderás.</span>
