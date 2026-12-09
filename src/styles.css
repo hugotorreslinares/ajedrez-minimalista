@@ -101,6 +101,11 @@ button { font: inherit; }
 .captured-box { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .captured-box svg { width: 18px; height: 18px; vertical-align: -4px; }
 
+.side-footer { margin-top: auto; padding-top: 8px; font-size: 11px; }
+.side-footer a { color: #999; text-decoration: none; }
+.side-footer a:hover { color: #111; text-decoration: underline; }
+.board-footer { display: none; }
+
 .archive { border-top: 1px solid #111; padding-top: 10px; }
 .archive-head { display: flex; align-items: center; justify-content: space-between; }
 .archive-head h2 { margin: 0; font-size: 15px; }
@@ -267,6 +272,7 @@ button { font: inherit; }
   .app:not(.sb-open) .clocks,
   .app:not(.sb-open) .captured-box,
   .app:not(.sb-open) .archive,
+  .app:not(.sb-open) .side-footer,
   .app:not(.sb-open) .side-section,
   .app:not(.sb-open) .side-group,
   .app:not(.sb-open) .room-code-box,
@@ -312,6 +318,9 @@ button { font: inherit; }
     cursor: pointer;
   }
   .board-area { padding: 54px 8px 10px; }
+  .board-footer { display: block; margin: 2px 0 0; font-size: 11px; text-align: center; }
+  .board-footer a { color: #999; text-decoration: none; }
+  .board-footer a:hover { color: #111; text-decoration: underline; }
 }
 
 @media (max-height: 500px) {
@@ -325,7 +334,9 @@ button { font: inherit; }
 .app:fullscreen .menu-btn-mobile,
 .app.focus-mode .menu-btn-mobile,
 .app:fullscreen .history,
-.app.focus-mode .history { display: none; }
+.app.focus-mode .history,
+.app:fullscreen .board-footer,
+.app.focus-mode .board-footer { display: none; }
 .app:fullscreen .board-area,
 .app.focus-mode .board-area { min-height: auto; padding: 8px; }
 .app:fullscreen .board,

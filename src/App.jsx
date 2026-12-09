@@ -1201,6 +1201,9 @@ export default function App() {
             )}
           </section>
         ) : null}
+        <footer className="side-footer">
+          <a href="https://hugoandres.me" target="_blank" rel="noopener noreferrer">hugoandres.me</a>
+        </footer>
       </aside>
 
       <section className="board-area">
@@ -1233,6 +1236,7 @@ export default function App() {
           ))}
         </div>
         <ol className="history" aria-label="Movimientos">{historyRows}</ol>
+        <p className="board-footer"><a href="https://hugoandres.me" target="_blank" rel="noopener noreferrer">hugoandres.me</a></p>
       </section>
 
       <button type="button" className="fs-exit" onClick={exitFullscreen} aria-label="Salir pantalla completa">✕</button>
