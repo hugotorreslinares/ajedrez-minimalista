@@ -42,6 +42,12 @@ Para usar el relay desde GitHub Pages:
 
 El repo trae .github/workflows/pages.yml: al subir a main, Actions compila y publica dist/. Sin relay configurado, el online funciona vía PeerJS.
 
+## Vercel (alternativa a GitHub Pages)
+
+La web se puede desplegar en Vercel igual que en GitHub Pages: importa el repo, framework Vite, build npm run build, output dist (ya viene en vercel.json). El modo online por PeerJS funciona sin configurar nada.
+
+Matiz importante: Vercel no puede correr el servidor relay como proceso persistente (sus funciones son serverless y el disco es efimero), asi que las cuentas en la nube y el relay WebSocket siguen necesitando el servidor Node desplegado en un host con disco persistente (Fly.io, un VPS, tu propio equipo). Cuando tengas esa URL publica, agrega en Vercel Settings Environment Variables: VITE_RELAY_URL=wss://tu-servidor/ws y la web de Vercel tendra cuentas y relay igual que en local. Alternativa todo-en-Vercel: mover la API de cuentas a funciones serverless mas una BD serverless (Neon/KV), mas piezas que mantener a cambio de un solo proveedor.
+
 ## Contra la computadora
 
 Elige dificultad (Fácil, Normal o Difícil) y pulsa «Contra la computadora». Juegas con blancas; la computadora responde con negras tras una breve pausa. La dificultad se puede cambiar en cualquier momento con los botones Fácil/Normal/Difícil del panel.
