@@ -1,6 +1,6 @@
 # Ajedrez minimalista (React)
 
-Ajedrez en React + Vite, sin frameworks de estilos. Motor de reglas propio en src/engine.js (movimientos legales, jaque/mate/ahogado, enroque, captura al paso, coronación a dama).
+Ajedrez en React + Vite, sin frameworks de estilos. Motor de reglas propio en src/engine.js (movimientos legales, jaque/mate/ahogado, triple repetición, enroque, captura al paso, coronación a dama).
 
 ## Desarrollo
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { initialState, legalMoves, allLegalMoves, applyMove, inCheck, evaluate, findBestMove, analyzePosition } from '../src/engine.js';
+import { initialState, legalMoves, allLegalMoves, applyMove, inCheck, evaluate, findBestMove, analyzePosition, positionKey } from '../src/engine.js';
 
 function sq(s) { return { r: 8 - Number(s[1]), c: 'abcdefgh'.indexOf(s[0]) }; }
 function play(state, from, to) {
@@ -64,5 +64,18 @@ s = play(s, 'e2', 'e4'); s = play(s, 'e7', 'e5'); s = play(s, 'f1', 'c4'); s = p
 const mateAnalysis = analyzePosition(s);
 assert(mateAnalysis.score >= 99000, 'analysis sees mate in 1, got ' + mateAnalysis.score);
 assert.deepStrictEqual(mateAnalysis.bestMove.to, sq('f7'));
+
+// Triple repetición: la clave de posición debe repetirse tras mover los caballos de vuelta
+const key0 = positionKey(initialState());
+s = initialState();
+s = play(s, 'g1', 'f3'); s = play(s, 'g8', 'f6');
+assert.notStrictEqual(positionKey(s), key0, 'different position after knight moves');
+s = play(s, 'f3', 'g1'); s = play(s, 'f6', 'g8');
+assert.strictEqual(positionKey(s), key0, 'knights back home = same position');
+const rightsChanged = { ...initialState(), castling: { wK: false, wQ: true, bK: true, bQ: true } };
+assert.notStrictEqual(positionKey(rightsChanged), key0, 'castling rights are part of the position');
+s = initialState();
+s = play(s, 'e2', 'e4'); s = play(s, 'a7', 'a6'); s = play(s, 'e4', 'e5'); s = play(s, 'd7', 'd5');
+assert(positionKey(s).endsWith(' d6'), 'en passant square counts when capture is possible: ' + positionKey(s));
 
 console.log('ok: 20 opening moves, fools mate, en passant, castling, cpu mate-in-1, promotion');

@@ -350,4 +350,35 @@ function analyzePosition(game) {
   return { score: res.score, bestMove: res.bestMove, terminal: false };
 }
 
-export { GLYPH, LETTER, inBounds, opp, sqName, initialState, findKing, isAttacked, inCheck, legalMoves, allLegalMoves, applyMove, capturedPiece, notation, evaluate, findBestMove, analyzePosition };
+// Clave canónica de posición para la regla de triple repetición: piezas,
+// turno, derechos de enroque y captura al paso (solo si es posible capturar).
+function positionKey(state) {
+  var key = '';
+  for (var r = 0; r < 8; r++) {
+    for (var c = 0; c < 8; c++) {
+      var p = state.board[r][c];
+      key += p ? (p.color === 'w' ? p.type.toUpperCase() : p.type) : '.';
+    }
+    key += '/';
+  }
+  key += ' ' + state.turn + ' ';
+  var rights = '';
+  if (state.castling.wK) rights += 'K';
+  if (state.castling.wQ) rights += 'Q';
+  if (state.castling.bK) rights += 'k';
+  if (state.castling.bQ) rights += 'q';
+  key += (rights || '-');
+  var ep = '-';
+  if (state.enPassant) {
+    var epSq = state.enPassant;
+    var pawnRow = state.turn === 'w' ? epSq.r + 1 : epSq.r - 1;
+    for (var dc = -1; dc <= 1; dc += 2) {
+      var pawn = inBounds(pawnRow, epSq.c + dc) ? state.board[pawnRow][epSq.c + dc] : null;
+      if (pawn && pawn.type === 'p' && pawn.color === state.turn) ep = sqName(epSq.r, epSq.c);
+    }
+  }
+  key += ' ' + ep;
+  return key;
+}
+
+export { GLYPH, LETTER, inBounds, opp, sqName, initialState, findKing, isAttacked, inCheck, legalMoves, allLegalMoves, applyMove, capturedPiece, notation, evaluate, findBestMove, analyzePosition, positionKey };

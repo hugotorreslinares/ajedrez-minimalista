@@ -3,7 +3,7 @@ import React, { Suspense, useEffect, useMemo, useReducer, useRef, useState } fro
 const Board3D = React.lazy(() => import('./Board3D.jsx'));
 import {
   GLYPH, initialState, legalMoves, allLegalMoves, applyMove,
-  inCheck, notation, capturedPiece, sqName, findKing, findBestMove, analyzePosition,
+  inCheck, notation, capturedPiece, sqName, findKing, findBestMove, analyzePosition, positionKey,
 } from './engine.js';
 
 // Piezas SVG con relleno explícito: blancas rellenas de blanco con borde negro.
@@ -256,13 +256,26 @@ function findMove(game, from, to) {
 }
 
 function initialUiState() {
-  return { game: initialState(), history: [], coords: [], capturedByWhite: [], capturedByBlack: [] };
+  const game = initialState();
+  return {
+    game,
+    history: [],
+    coords: [],
+    capturedByWhite: [],
+    capturedByBlack: [],
+    counts: { [positionKey(game)]: 1 },
+  };
 }
 
 function applyToUi(state, move) {
   const captured = capturedPiece(state.game, move);
+  const nextGame = applyMove(state.game, move);
+  const baseCounts = state.counts || { [positionKey(state.game)]: 1 };
+  const nextKey = positionKey(nextGame);
+  const counts = { ...baseCounts, [nextKey]: (baseCounts[nextKey] || 0) + 1 };
   return {
-    game: applyMove(state.game, move),
+    game: nextGame,
+    counts,
     history: [...state.history, notation(state.game, move)],
     coords: [...state.coords, { from: { r: move.from.r, c: move.from.c }, to: { r: move.to.r, c: move.to.c } }],
     capturedByWhite: captured && state.game.turn === 'w' ? [...state.capturedByWhite, captured] : state.capturedByWhite,
@@ -407,7 +420,9 @@ export default function App() {
     check: inCheck(game.board, game.turn),
     kingPos: findKing(game.board, game.turn),
   }), [game]);
-  const terminal = terminalInfo.terminal;
+  const repetitionCount = (ui.counts && ui.counts[positionKey(game)]) || 1;
+  const isRepetitionDraw = repetitionCount >= 3;
+  const terminal = terminalInfo.terminal || isRepetitionDraw;
   const check = terminalInfo.check;
   const kingPos = terminalInfo.kingPos;
 
@@ -415,7 +430,8 @@ export default function App() {
   if (resignedBy) {
     const winner = resignedBy === 'w' ? 'b' : 'w';
     statusText = 'Partida terminada · Ganan ' + (winner === 'w' ? 'blancas' : 'negras') + (mode === 'online' ? (resignedBy === myColor ? ' · Te has rendido' : ' · Tu rival se ha rendido') : '');
-  } else if (terminal && check) statusText = 'Jaque mate. Gana: ' + (game.turn === 'w' ? 'negras' : 'blancas');
+  } else if (isRepetitionDraw) statusText = 'Tablas por repetición';
+  else if (terminal && check) statusText = 'Jaque mate. Gana: ' + (game.turn === 'w' ? 'negras' : 'blancas');
   else if (terminal) statusText = 'Tablas por ahogado';
   else statusText = 'Turno: ' + (game.turn === 'w' ? 'blancas' : 'negras') + (check ? ' (jaque)' : '');
   const whiteName = mode === 'online' ? (myColor === 'w' ? playerName || 'Tú' : opponentName || 'Rival') : '';
