@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import * as webpush from 'web-push';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(here, '..', 'dist');
@@ -30,7 +31,7 @@ const MIME = {
 
 // --- Cuentas e historial en la nube (archivo JSON, sin BD ni proveedores) ---
 const storeFile = path.join(dataDir, 'store.json');
-let store = { users: [], games: [], sessions: {} };
+let store = { users: [], games: [], sessions: {}, subscriptions: [] };
 
 function loadStore() {
   try {
@@ -39,11 +40,50 @@ function loadStore() {
     if (Array.isArray(parsed.users)) store.users = parsed.users;
     if (Array.isArray(parsed.games)) store.games = parsed.games;
     if (parsed.sessions && typeof parsed.sessions === 'object') store.sessions = parsed.sessions;
+    if (Array.isArray(parsed.subscriptions)) store.subscriptions = parsed.subscriptions;
   } catch (e) {
     console.error('No se pudo cargar store.json:', e.message);
   }
 }
 loadStore();
+
+// Web Push (VAPID): sin claves en el entorno el recordatorio diario queda desactivado.
+const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY || '';
+const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY || '';
+const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:hola@hugoandres.me';
+const pushEnabled = Boolean(VAPID_PUBLIC && VAPID_PRIVATE);
+if (pushEnabled) {
+  try { webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE); } catch (e) { console.error('VAPID inválido:', e.message); }
+}
+
+async function sendDueReminders() {
+  if (!pushEnabled) return;
+  const now = Date.now();
+  for (const sub of [...store.subscriptions]) {
+    const local = new Date(now - (sub.utcOffset || 0) * 60000);
+    const day = local.toISOString().slice(0, 10);
+    if (local.getUTCHours() !== sub.hour || local.getUTCMinutes() > 1 || sub.lastSentDay === day) continue;
+    sub.lastSentDay = day;
+    scheduleSaveStore();
+    const payload = JSON.stringify({
+      title: '♟ Ajedrez Minimalista',
+      body: 'Tu partida diaria te espera. ¡A jugar!',
+      url: 'https://hugotorreslinares.github.io/ajedrez-minimalista/',
+      icon: './icon-192.png',
+    });
+    try {
+      await webpush.sendNotification(sub.subscription, payload);
+    } catch (err) {
+      if (err.statusCode === 410) {
+        store.subscriptions = store.subscriptions.filter((s) => s !== sub);
+        scheduleSaveStore();
+      } else {
+        console.error('push falló:', err.message);
+      }
+    }
+  }
+}
+setInterval(() => { sendDueReminders().catch(() => {}); }, 60000);
 
 let storeTimer = null;
 function scheduleSaveStore() {
@@ -132,6 +172,41 @@ async function handleApi(req, res) {
       store.sessions[token] = user.id;
       scheduleSaveStore();
       return jsonRes(res, 200, { token, name: user.name });
+    }
+
+    if (req.method === 'GET' && route === '/api/push/vapid-public') {
+      return jsonRes(res, 200, { publicKey: pushEnabled ? VAPID_PUBLIC : null });
+    }
+
+    if (req.method === 'POST' && route === '/api/push/subscribe') {
+      const body = await readBody(req);
+      if (!pushEnabled) return jsonRes(res, 503, { error: 'Las notificaciones no están configuradas en el servidor.' });
+      const sub = body.subscription;
+      if (!sub || typeof sub.endpoint !== 'string' || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
+        return jsonRes(res, 400, { error: 'Suscripción inválida.' });
+      }
+      const hour = Number.isInteger(body.hour) && body.hour >= 0 && body.hour <= 23 ? body.hour : 19;
+      const utcOffset = Number(body.utcOffset) || 0;
+      const owner = authUser(req);
+      const existing = store.subscriptions.find((s) => s.endpoint === sub.endpoint);
+      if (existing) {
+        existing.subscription = sub;
+        existing.hour = hour;
+        existing.utcOffset = utcOffset;
+        existing.userId = owner ? owner.id : existing.userId || null;
+      } else {
+        store.subscriptions.push({ subscription: sub, hour, utcOffset, userId: owner ? owner.id : null, lastSentDay: null, createdAt: Date.now() });
+      }
+      scheduleSaveStore();
+      return jsonRes(res, 200, { ok: true });
+    }
+
+    if (req.method === 'POST' && route === '/api/push/unsubscribe') {
+      const body = await readBody(req);
+      const endpoint = body.endpoint || (body.subscription && body.subscription.endpoint);
+      store.subscriptions = store.subscriptions.filter((s) => s.endpoint !== endpoint);
+      scheduleSaveStore();
+      return jsonRes(res, 200, { ok: true });
     }
 
     const user = authUser(req);

@@ -187,6 +187,15 @@ function invitationLink(code) {
   return window.location.href.split('#')[0].split('?')[0] + '?code=' + code;
 }
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = window.atob(base64);
+  const output = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) output[i] = raw.charCodeAt(i);
+  return output;
+}
+
 function formatClock(sec) {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -321,6 +330,7 @@ export default function App() {
   const [acctUser, setAcctUser] = useState('');
   const [acctPass, setAcctPass] = useState('');
   const [accountMsg, setAccountMsg] = useState('');
+  const [reminderOn, setReminderOn] = useState(false);
   const accountRef = useRef(account);
   accountRef.current = account;
   const nameInputRef = useRef(null);
@@ -844,6 +854,84 @@ export default function App() {
     if (accountRef.current) loadCloudGames();
     // Solo al montar: cargar el historial sincronizado si hay sesión.
   }, []);
+
+  useEffect(() => {
+    if (!apiBase || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    navigator.serviceWorker.ready
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((sub) => { if (sub) setReminderOn(true); })
+      .catch(() => {});
+  }, [apiBase]);
+
+  async function toggleDailyReminder() {
+    if (!apiBase) {
+      setOnlineStatus('El recordatorio diario necesita el servidor de partidas en esta dirección.');
+      return;
+    }
+    if (reminderOn) {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) {
+          await fetch(apiBase + '/api/push/unsubscribe', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(accountRef.current ? { Authorization: 'Bearer ' + accountRef.current.token } : {}),
+            },
+            body: JSON.stringify({ endpoint: sub.endpoint }),
+          }).catch(() => {});
+          await sub.unsubscribe();
+        }
+      } catch (e) { /* noop */ }
+      setReminderOn(false);
+      setOnlineStatus('Recordatorio diario desactivado.');
+      return;
+    }
+    if (!isStandalone) {
+      setShowInstallHelp(true);
+      setOnlineStatus('Primero agrega la app a tu pantalla de inicio y ábrela desde ahí para activar el recordatorio.');
+      return;
+    }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !window.Notification) {
+      setOnlineStatus('Este navegador no soporta notificaciones push.');
+      return;
+    }
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        setOnlineStatus('Permiso de notificaciones denegado. Actívalo en los ajustes del navegador.');
+        return;
+      }
+      const keyRes = await fetch(apiBase + '/api/push/vapid-public');
+      const keyData = await keyRes.json().catch(() => ({}));
+      if (!keyData.publicKey) {
+        setOnlineStatus('El servidor aún no configura notificaciones (falta la clave VAPID).');
+        return;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(keyData.publicKey),
+      });
+      const res = await fetch(apiBase + '/api/push/subscribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accountRef.current ? { Authorization: 'Bearer ' + accountRef.current.token } : {}),
+        },
+        body: JSON.stringify({ subscription: sub, hour: 19, utcOffset: new Date().getTimezoneOffset() }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || 'No se pudo guardar la suscripción.');
+      }
+      setReminderOn(true);
+      setOnlineStatus('Recordatorio diario activado a las 19:00. ¡Te esperamos!');
+    } catch (e) {
+      setOnlineStatus(e.message || 'No se pudo activar el recordatorio.');
+    }
+  }
 
   function confirmName() {
     const name = playerName.trim();
@@ -1514,6 +1602,13 @@ export default function App() {
                   : 'En el menú del navegador (⋮), elige «Instalar aplicación» o «Agregar a pantalla de inicio».'}
               </p>
             ) : null}
+          </div>
+        ) : null}
+
+        {apiBase ? (
+          <div className="side-section install-box">
+            <button type="button" className="install-btn" aria-pressed={reminderOn} onClick={toggleDailyReminder}><span className="ic">🔔</span><span className="label">{reminderOn ? 'Recordatorio diario: sí' : 'Recordatorio diario'}</span></button>
+            {reminderOn ? <p className="install-help">Te avisaremos a las 19:00 para jugar tu partida diaria.</p> : null}
           </div>
         ) : null}
 

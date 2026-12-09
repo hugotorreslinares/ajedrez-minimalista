@@ -8,13 +8,16 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node test/engine.test.js",
-    "server": "node server/server.js"
+    "server": "node server/server.js",
+    "push:keys": "node server/gen-vapid.js",
+    "test:push": "node test/push-api.test.mjs"
   },
   "dependencies": {
     "peerjs": "^1.5.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "^0.187.0",
+    "web-push": "^4.0.0",
     "ws": "^8.23.1"
   },
   "devDependencies": {

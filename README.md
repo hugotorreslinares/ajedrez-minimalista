@@ -66,6 +66,14 @@ El botón «Partidas terminadas» abre el archivo de partidas acabadas (guardado
 
 Toda la navegación vive en un sidebar lateral colapsable: en escritorio se contrae a un riel de iconos (208px ↔ 54px); en móvil es un cajón oculto que se abre con el botón ☰. El sidebar contiene el título y turno, los relojes de blancas y negras (corre el de quien tiene el turno; se guardan con la partida), los modos de juego, todas las opciones de partida (nueva, girar, pantalla completa en local, dificultad, partidas terminadas, menú principal), el código online para compartir, las capturadas y el archivo. El tablero ocupa todo el espacio restante (ancho o alto disponible, siempre cuadrado) y la interfaz usa esquinas rectas y botones pequeños.
 
+## Recordatorio diario (push en movil)
+
+Si la app esta agregada a la pantalla de inicio en iPhone (iOS 16.4+ soporta Web Push en PWAs instaladas; en pestanas de Safari no), el boton Recordatorio diario del sidebar (solo movil) pide permiso y suscribe el dispositivo. El servidor envia un aviso a las 19:00 hora local de cada suscriptor usando Web Push/VAPID.
+
+- Genera tus claves una sola vez: npm run push:keys — guarda la privada como secreto del servidor (Fly: fly secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:tu@correo.com), nunca en git.
+- Endpoints: GET /api/push/vapid-public, POST /api/push/subscribe, POST /api/push/unsubscribe (las suscripciones viven en data/store.json).
+- Requiere servidor desplegado con HTTPS publico (Fly/VPS): desde GitHub Pages apunta con VITE_RELAY_URL=wss://tu-servidor/ws. Sin claves VAPID en el servidor, el boton avisa que no esta configurado.
+
 ## Cuentas e historial en la nube (sin proveedores)
 
 La forma más ligera de persistencia no local para este proyecto: **cuentas propias servidas por el mismo servidor relay** — sin Google/Amazon OAuth, sin base de datos externa ni dependencias nuevas.
