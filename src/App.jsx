@@ -230,6 +230,31 @@ export default function App() {
   const [archive, setArchive] = useState(loadArchive);
   const [showArchive, setShowArchive] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+  const [isStandalone] = useState(() => typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || !!window.navigator.standalone));
+  const [isIOS] = useState(() => typeof navigator !== 'undefined' && (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)));
+  const deferredInstallRef = useRef(null);
+
+  useEffect(() => {
+    const onPrompt = (e) => { e.preventDefault(); deferredInstallRef.current = e; };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt);
+  }, []);
+
+  function installApp() {
+    const deferred = deferredInstallRef.current;
+    if (deferred) {
+      deferred.prompt();
+      if (deferred.userChoice) deferred.userChoice.finally(() => { deferredInstallRef.current = null; });
+      setShowInstallHelp(false);
+      return;
+    }
+    setShowInstallHelp((v) => !v);
+  }
+
+  function maybeCloseMobile() {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) setSidebarOpen(false);
+  }
   const [clocks, setClocks] = useState({ w: 0, b: 0 });
   const [showGameMenu, setShowGameMenu] = useState(false);
   const [gameId, setGameId] = useState(newGameId);
@@ -448,6 +473,7 @@ export default function App() {
 
   function createGame() {
     cleanupPeer();
+    maybeCloseMobile();
     setMode('online');
     const code = genCode();
     setIsOnline(false);
@@ -485,6 +511,7 @@ export default function App() {
     const code = joinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 6) { setOnlineStatus('Ingresa un código de 6 caracteres.'); return; }
     cleanupPeer();
+    maybeCloseMobile();
     setMode('online');
     setIsOnline(false);
     setMyColor('b');
@@ -509,6 +536,7 @@ export default function App() {
 
   function startCpu() {
     cleanupPeer();
+    maybeCloseMobile();
     setMode('cpu');
     setIsOnline(false);
     setMyColor('w');
@@ -535,6 +563,7 @@ export default function App() {
 
   function playLocal() {
     cleanupPeer();
+    maybeCloseMobile();
     setMode('local');
     setIsOnline(false);
     setMyColor(null);
@@ -559,6 +588,7 @@ export default function App() {
 
   function toggleFullscreen() {
     if (document.fullscreenElement || focusMode) { exitFullscreen(); return; }
+    maybeCloseMobile();
     const el = appRef.current;
     if (el && el.requestFullscreen) {
       try {
@@ -581,6 +611,7 @@ export default function App() {
   }, [mode, terminal, ui.history.length, game.turn]);
 
   function goToMenu() {
+    maybeCloseMobile();
     setShowGameMenu(false);
     cleanupPeer();
     setMode('menu');
@@ -606,6 +637,7 @@ export default function App() {
   }
 
   function handleReset() {
+    maybeCloseMobile();
     resetBoard();
     if (isOnline) {
       sendData({ type: 'reset' });
@@ -647,6 +679,16 @@ export default function App() {
   return (
     <main ref={appRef} className={'app' + (sidebarOpen ? ' sb-open' : '') + (focusMode ? ' focus-mode' : '')}>
       <button type="button" className="menu-btn-mobile" aria-label="Abrir o cerrar menú" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)}>☰</button>
+      {sidebarOpen ? (
+        <button type="button" className="side-backdrop" aria-label="Cerrar menú" onClick={() => setSidebarOpen(false)} />
+      ) : null}
+      {mode !== 'menu' ? (
+        <div className="mobile-clocks" aria-label="Reloj y turno">
+          <span className={'mclock' + (game.turn === 'w' && !terminal ? ' active' : '')}>♔ {formatClock(clocks.w)}</span>
+          <span className="mclock-status" aria-live="polite">{statusText}</span>
+          <span className={'mclock' + (game.turn === 'b' && !terminal ? ' active' : '')}>{formatClock(clocks.b)} ♚</span>
+        </div>
+      ) : null}
 
       <aside className="sidebar">
         <button type="button" className="menu-btn-desktop" aria-label="Contraer o expandir menú" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)}>☰</button>
@@ -722,6 +764,19 @@ export default function App() {
             <button type="button" onClick={goToMenu}><span className="ic">☰</span><span className="label">Menú principal</span></button>
           </nav>
         )}
+
+        {!isStandalone ? (
+          <div className="side-section install-box">
+            <button type="button" className="install-btn" onClick={installApp}><span className="ic">⬇</span><span className="label">Agregar a pantalla de inicio</span></button>
+            {showInstallHelp ? (
+              <p className="install-help">
+                {isIOS
+                  ? 'En Safari: toca Compartir y luego «Agregar a pantalla de inicio».'
+                  : 'En el menú del navegador (⋮), elige «Instalar aplicación» o «Agregar a pantalla de inicio».'}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         {mode === 'online' && roomCode ? (
           <div className="side-section room-code-box">

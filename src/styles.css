@@ -1,4 +1,4 @@
-* { box-sizing: border-box; border-radius: 0 !important; }
+* { box-sizing: border-box; border-radius: 0 !important; -webkit-tap-highlight-color: transparent; }
 
 body {
   margin: 0;
@@ -168,6 +168,62 @@ button { font: inherit; }
   color: #444;
   font-variant-numeric: tabular-nums;
   columns: 2;
+}
+
+.sidebar, .history { overscroll-behavior: contain; }
+.side-backdrop { display: none; }
+.mobile-clocks { display: none; }
+.install-btn { display: none; }
+.install-help { margin: 0; font-size: 13px; color: #333; border: 1px solid #111; padding: 8px; background: #fff; }
+
+@media (max-width: 767px) {
+  .side-nav > button { padding: 12px 10px; }
+  .primary { padding: 12px 10px; }
+  .diff-btn { padding: 9px 12px; }
+  .row button, .row input { padding: 11px 10px; font-size: 16px; }
+  .save-box button, .room-code-box button, .archive-head button { padding: 10px 12px; }
+  .menu-btn-mobile { width: 44px; height: 44px; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); }
+  .board-area { padding-top: calc(54px + env(safe-area-inset-top)); }
+  .sidebar { padding-left: calc(12px + env(safe-area-inset-left)); }
+  .side-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 75;
+    border: 0;
+    background: rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+  .mobile-clocks {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top));
+    left: calc(62px + env(safe-area-inset-left));
+    right: 10px;
+    z-index: 70;
+    border: 1px solid #111;
+    background: #f7f7f5;
+    padding: 7px 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .mclock { font-size: 14px; color: #555; padding: 2px 8px; white-space: nowrap; }
+  .mclock.active { background: #111; color: #fff; font-weight: 650; }
+  .mclock-status { flex: 1; text-align: center; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .install-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px 10px;
+    border: 1px solid #111;
+    background: #fff;
+    color: #111;
+    cursor: pointer;
+    text-align: left;
+    font-size: 14px;
+  }
 }
 
 .fs-exit { display: none; }
