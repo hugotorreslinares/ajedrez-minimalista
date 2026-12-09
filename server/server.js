@@ -198,11 +198,12 @@ const server = http.createServer((req, res) => {
   }
   if (rel === 'index.html') {
     const html = fs.readFileSync(filePath, 'utf8').replace('</head>', '<script>window.__RELAY_WS__ = "ws://" + window.location.host + "/ws";</script></head>');
-    res.writeHead(200, { 'Content-Type': MIME['.html'] });
+    res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
     res.end(html);
     return;
   }
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' });
+  const cacheControl = rel === 'sw.js' ? 'no-cache' : urlPath.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream', 'Cache-Control': cacheControl });
   fs.createReadStream(filePath).pipe(res);
 });
 

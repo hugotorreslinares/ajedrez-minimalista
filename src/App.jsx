@@ -1,4 +1,6 @@
-import React, { useEffect, useReducer, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useReducer, useRef, useState } from 'react';
+
+const Board3D = React.lazy(() => import('./Board3D.jsx'));
 import Peer from 'peerjs';
 import {
   GLYPH, initialState, legalMoves, allLegalMoves, applyMove,
@@ -305,6 +307,14 @@ export default function App() {
   const [animations, setAnimations] = useState([]);
   const animIdRef = useRef(0);
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
+  const [view3d, setView3d] = useState(() => {
+    try { return localStorage.getItem('ajedrez-vista-3d') === '1'; } catch (e) { return false; }
+  });
+
+  function toggleView(v) {
+    setView3d(v);
+    try { localStorage.setItem('ajedrez-vista-3d', v ? '1' : '0'); } catch (e) { /* noop */ }
+  }
   const [showInstallHelp, setShowInstallHelp] = useState(false);
   const [isStandalone] = useState(() => typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || !!window.navigator.standalone));
   const [isIOS] = useState(() => typeof navigator !== 'undefined' && (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)));
@@ -1027,6 +1037,13 @@ export default function App() {
         <button type="button" className="menu-btn-desktop" aria-label="Contraer o expandir menú" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)}>☰</button>
         <h1>Ajedrez</h1>
         <p className="side-status" aria-live="polite">{statusText}</p>
+        <div className="side-group vista-group">
+          <span className="label side-label">Vista</span>
+          <div className="diff-row">
+            <button type="button" className={'diff-btn' + (!view3d ? ' active' : '')} aria-pressed={!view3d} onClick={() => toggleView(false)}>Minimalista</button>
+            <button type="button" className={'diff-btn' + (view3d ? ' active' : '')} aria-pressed={view3d} onClick={() => toggleView(true)}>3D</button>
+          </div>
+        </div>
 
         {mode !== 'menu' ? (
           <>
@@ -1207,6 +1224,11 @@ export default function App() {
       </aside>
 
       <section className="board-area">
+        {view3d ? (
+          <Suspense fallback={<div className="board3d-wrap board3d-loading">Cargando 3D…</div>}>
+            <Board3D game={game} flipped={flipped} selected={selected} legalMoves={selectedMoves} checkSquare={check && kingPos ? kingPos : null} onSquare={handleSquare} />
+          </Suspense>
+        ) : (
         <div className="board" role="grid" aria-label="Tablero de ajedrez">
           {rows.map((r) => cols.map((c) => {
             const piece = game.board[r][c];
@@ -1235,6 +1257,7 @@ export default function App() {
             </React.Fragment>
           ))}
         </div>
+        )}
         <ol className="history" aria-label="Movimientos">{historyRows}</ol>
         <p className="board-footer"><a href="https://hugoandres.me" target="_blank" rel="noopener noreferrer">hugoandres.me</a></p>
       </section>

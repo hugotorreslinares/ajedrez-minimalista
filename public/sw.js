@@ -23,7 +23,7 @@ self.addEventListener('fetch', (event) => {
   // al instante (nada de servir un index viejo cuyo JS ya no existe en el
   // servidor). La caché queda como respaldo sin conexión.
   event.respondWith(
-    fetch(request)
+    fetch(request, request.mode === 'navigate' ? { cache: 'no-cache' } : undefined)
       .then((response) => {
         if (response.ok) {
           const copy = response.clone();
