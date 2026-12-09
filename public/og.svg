@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<defs><pattern id="sq" width="112" height="112" patternUnits="userSpaceOnUse"><rect width="56" height="56" fill="#ffffff"/><rect x="56" width="56" height="56" fill="#c9c9c4"/><rect y="56" width="56" height="56" fill="#c9c9c4"/><rect x="56" y="56" width="56" height="56" fill="#ffffff"/></pattern></defs>
+<rect width="1200" height="630" fill="#f7f7f5"/>
+<rect x="48" y="91" width="448" height="448" fill="url(#sq)" stroke="#111111" stroke-width="4"/>
+<text x="84" y="180" font-family="sans-serif" font-size="44" fill="#111111">&#9822;</text>
+<text x="252" y="180" font-family="sans-serif" font-size="44" fill="#111111">&#9820;</text>
+<text x="84" y="516" font-family="sans-serif" font-size="44" fill="#111111" stroke="#111111" stroke-width="1">&#9817;</text>
+<text x="364" y="516" font-family="sans-serif" font-size="44" fill="#111111" stroke="#111111" stroke-width="1">&#9817;</text>
+<text x="560" y="280" font-family="sans-serif" font-size="68" font-weight="700" fill="#111111">Ajedrez minimalista</text>
+<text x="564" y="345" font-family="sans-serif" font-size="34" fill="#555555">Contra la computadora, online o en este dispositivo</text>
+<text x="564" y="400" font-family="sans-serif" font-size="34" font-weight="700" fill="#111111">¿Te animas a jugar contra mí?</text>
+<text x="564" y="500" font-family="sans-serif" font-size="26" fill="#888888">hugotorreslinares.github.io/ajedrez-minimalista</text>
+</svg>

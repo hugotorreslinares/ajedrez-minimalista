@@ -341,6 +341,8 @@ export default function App() {
     if (typeof window !== 'undefined' && window.innerWidth < 768) setSidebarOpen(false);
   }
   const [clocks, setClocks] = useState({ w: 0, b: 0 });
+  const [dismissedGameId, setDismissedGameId] = useState(null);
+  const [sharePreview, setSharePreview] = useState('');
   const [resignedBy, setResignedBy] = useState(null);
   const [confirmResign, setConfirmResign] = useState(false);
   const [showGameMenu, setShowGameMenu] = useState(false);
@@ -378,6 +380,13 @@ export default function App() {
   const whiteName = mode === 'online' ? (myColor === 'w' ? playerName || 'Tú' : opponentName || 'Rival') : '';
   const blackName = mode === 'online' ? (myColor === 'b' ? playerName || 'Tú' : opponentName || 'Rival') : '';
   const apiBase = apiBaseFromRelay();
+  let outcome = null;
+  if (resignedBy) outcome = { winner: resignedBy === 'w' ? 'b' : 'w' };
+  else if (terminal) outcome = { winner: check ? (game.turn === 'w' ? 'b' : 'w') : null };
+  const outcomePerspective = mode === 'cpu' ? 'w' : mode === 'online' ? myColor : null;
+  const outcomeKind = !outcome ? null : outcome.winner === null ? 'draw' : !outcomePerspective ? (outcome.winner === 'w' ? 'white' : 'black') : outcome.winner === outcomePerspective ? 'win' : 'loss';
+  const outcomeTitle = outcomeKind === 'win' ? '¡Victoria!' : outcomeKind === 'loss' ? 'Derrota' : outcomeKind === 'draw' ? 'Empate' : outcomeKind === 'white' ? '¡Ganan las blancas!' : outcomeKind === 'black' ? '¡Ganan las negras!' : '';
+  const outcomeSub = !outcome ? '' : mode === 'online' ? (whiteName + ' vs ' + blackName + ' · ' + ui.history.length + ' jugadas') : mode === 'cpu' ? ('Contra la computadora · ' + difficultyLabel + ' · ' + ui.history.length + ' jugadas') : (ui.history.length + ' jugadas');
 
   useEffect(() => {
     return () => {
@@ -942,6 +951,108 @@ export default function App() {
     // Solo al montar: joinCode inicial ya viene de la URL.
   }, []);
 
+  function buildShareImage() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 900;
+    canvas.height = 980;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#f7f7f5';
+    ctx.fillRect(0, 0, 900, 980);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = outcomeKind === 'win' ? '#137333' : outcomeKind === 'loss' ? '#b00020' : '#111111';
+    ctx.font = '700 62px system-ui, sans-serif';
+    ctx.fillText(outcomeTitle, 450, 74);
+    ctx.fillStyle = '#555555';
+    ctx.font = '34px system-ui, sans-serif';
+    ctx.fillText(outcomeSub, 450, 134);
+    const bx = 105;
+    const by = 175;
+    const bs = 690;
+    const sq = bs / 8;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#c9c9c4';
+        ctx.fillRect(bx + c * sq, by + r * sq, sq, sq);
+      }
+    }
+    ctx.font = '58px system-ui, sans-serif';
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const piece = game.board[r][c];
+        if (!piece) continue;
+        const dr = flipped ? 7 - r : r;
+        const dc = flipped ? 7 - c : c;
+        const x = bx + (dc + 0.5) * sq;
+        const y = by + (dr + 0.5) * sq + 3;
+        const glyph = GLYPH[piece.color + piece.type];
+        if (piece.color === 'w') {
+          ctx.lineWidth = 7;
+          ctx.strokeStyle = '#111111';
+          ctx.strokeText(glyph, x, y);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(glyph, x, y);
+        } else {
+          ctx.fillStyle = '#111111';
+          ctx.fillText(glyph, x, y);
+        }
+      }
+    }
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(bx, by, bs, bs);
+    ctx.fillStyle = '#777777';
+    ctx.font = '26px system-ui, sans-serif';
+    ctx.fillText('Ajedrez minimalista · hugotorreslinares.github.io/ajedrez-minimalista', 450, 925);
+    return canvas;
+  }
+
+  function buildShareText() {
+    if (mode === 'online') {
+      if (outcomeKind === 'win') return '¡Gané mi partida de ajedrez contra ' + (opponentName || 'mi rival') + '! (' + whiteName + ' vs ' + blackName + ') ¿Te animas a jugar contra mí?';
+      if (outcomeKind === 'loss') return 'Perdí mi partida de ajedrez contra ' + (opponentName || 'mi rival') + ' (' + whiteName + ' vs ' + blackName + '). ¿Quieres jugar contra mí?';
+      return 'Empatamos una partida de ajedrez (' + whiteName + ' vs ' + blackName + '). ¿Juegas contra mí?';
+    }
+    if (mode === 'cpu') {
+      if (outcomeKind === 'win') return '¡Le gané a la computadora en nivel ' + difficultyLabel + '! ¿Puedes conmigo en el ajedrez?';
+      if (outcomeKind === 'loss') return 'Perdí contra la computadora (' + difficultyLabel + '). ¿Te animas a jugar contra mí?';
+      return 'Empaté contra la computadora (' + difficultyLabel + '). ¿Juegas contra mí?';
+    }
+    return outcomeTitle.replace('¡', '') + ' en una partida de ajedrez de ' + ui.history.length + ' jugadas. ¿Juegas contra mí?';
+  }
+
+  async function shareResult() {
+    const url = window.location.href.split('#')[0].split('?')[0];
+    const text = buildShareText();
+    let file = null;
+    try {
+      const blob = await new Promise((resolve) => { buildShareImage().toBlob(resolve, 'image/png'); });
+      if (blob) file = new File([blob], 'partida-final.png', { type: 'image/png' });
+    } catch (e) { file = null; }
+    const shareData = { title: 'Ajedrez minimalista', text, url };
+    try {
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) shareData.files = [file];
+    } catch (e) { /* sin soporte de archivos */ }
+    if (navigator.share) {
+      try { await navigator.share(shareData); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const fb = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url) + '&quote=' + encodeURIComponent(text + ' ' + url);
+    window.open(fb, '_blank', 'noopener,width=640,height=560');
+  }
+
+  function playAgain() {
+    handleReset();
+  }
+
+  useEffect(() => {
+    if (!outcome || dismissedGameId === gameId) {
+      if (sharePreview) setSharePreview('');
+      return;
+    }
+    setSharePreview(buildShareImage().toDataURL('image/png'));
+    // Solo al terminar una partida nueva: outcome cambia en cada render.
+  }, [gameId, resignedBy, terminal, check]);
+
   function resignGame() {
     if (!myColor || resignedBy) return;
     setResignedBy(myColor);
@@ -1262,6 +1373,20 @@ export default function App() {
         <p className="board-footer"><a href="https://hugoandres.me" target="_blank" rel="noopener noreferrer">hugoandres.me</a></p>
       </section>
 
+      {outcome && dismissedGameId !== gameId ? (
+        <div className="result-modal-backdrop" onClick={() => setDismissedGameId(gameId)}>
+          <div className="result-modal" role="dialog" aria-modal="true" aria-label={outcomeTitle} onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="result-close" aria-label="Cerrar" onClick={() => setDismissedGameId(gameId)}>✕</button>
+            <h2 className={'result-title' + (outcomeKind === 'win' ? ' win' : outcomeKind === 'loss' ? ' loss' : '')}>{outcomeTitle}</h2>
+            <p className="result-sub">{outcomeSub}</p>
+            {sharePreview ? <img className="result-img" src={sharePreview} alt="Posición final de la partida" /> : null}
+            <div className="result-actions">
+              <button type="button" className="primary" onClick={playAgain}>Volver a jugar</button>
+              <button type="button" onClick={shareResult}>Compartir</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <button type="button" className="fs-exit" onClick={exitFullscreen} aria-label="Salir pantalla completa">✕</button>
     </main>
   );

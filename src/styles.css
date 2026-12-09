@@ -257,6 +257,45 @@ button { font: inherit; }
   }
 }
 
+.result-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.result-modal {
+  position: relative;
+  background: #fff;
+  border: 1px solid #111;
+  width: min(420px, 94vw);
+  padding: 20px 16px 16px;
+  text-align: center;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.result-title { margin: 0; font-size: 30px; }
+.result-title.win { color: #137333; }
+.result-title.loss { color: #b00020; }
+.result-sub { color: #555; margin: 6px 0 12px; font-size: 14px; }
+.result-img { width: 100%; aspect-ratio: 1; border: 1px solid #111; display: block; }
+.result-actions { display: flex; gap: 8px; margin-top: 14px; }
+.result-actions button { flex: 1; padding: 11px 10px; border: 1px solid #111; background: #fff; color: #111; cursor: pointer; font-size: 15px; }
+.result-actions .primary { background: #111; color: #fff; }
+.result-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #111;
+  background: #fff;
+  color: #111;
+  cursor: pointer;
+  font-size: 14px;
+}
+
 .fs-exit { display: none; }
 
 /* Desktop: sidebar contraída a riel de iconos */
