@@ -60,6 +60,15 @@ El botón «Partidas terminadas» abre el archivo de partidas acabadas (guardado
 
 Toda la navegación vive en un sidebar lateral colapsable: en escritorio se contrae a un riel de iconos (208px ↔ 54px); en móvil es un cajón oculto que se abre con el botón ☰. El sidebar contiene el título y turno, los relojes de blancas y negras (corre el de quien tiene el turno; se guardan con la partida), los modos de juego, todas las opciones de partida (nueva, girar, pantalla completa en local, dificultad, partidas terminadas, menú principal), el código online para compartir, las capturadas y el archivo. El tablero ocupa todo el espacio restante (ancho o alto disponible, siempre cuadrado) y la interfaz usa esquinas rectas y botones pequeños.
 
+## Cuentas e historial en la nube (sin proveedores)
+
+La forma más ligera de persistencia no local para este proyecto: **cuentas propias servidas por el mismo servidor relay** — sin Google/Amazon OAuth, sin base de datos externa ni dependencias nuevas.
+
+- Usuarios en `data/store.json` del servidor (mismo archivo que las salas): nombre + clave con hash `scrypt` (Node, sin librerías) y token de sesión aleatorio.
+- API: `POST /api/register`, `POST /api/login`, `GET /api/games`, `POST /api/games` (con token). Al iniciar sesión, el archivo local de partidas se sube y se fusiona con el historial en la nube; cada partida nueva se sincroniza automáticamente. Cerrar sesión no borra el archivo local.
+- La sección «Tu cuenta» solo aparece cuando la dirección que abres usa el servidor relay (local o desplegado). En GitHub Pages sin servidor configurado, el historial queda solo local.
+- Coste: $0 en tu máquina o en un VPS barato (Hetzner/Fly.io con disco persistente). Ojo: en hosts gratuitos con disco efímero (p. ej. Render free) `data/` puede perderse al reiniciar — usa disco persistente o respalda `data/store.json`.
+
 ## Guardar y continuar después
 
 - Autosave en localStorage: cada jugada se guarda en tu navegador; al volver, la app ofrece «Continuar» o «Descartar» la partida guardada. Ideal para partidas locales en el mismo dispositivo. Limitación: vive solo en ese navegador/dispositivo.

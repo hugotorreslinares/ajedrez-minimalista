@@ -92,6 +92,8 @@ button { font: inherit; }
 .room-code-box strong { font-size: 24px; letter-spacing: 0.16em; }
 .invite-link { font-size: 12px; overflow-wrap: anywhere; border: 1px solid #111; background: #fff; padding: 6px; }
 .room-code-box button { padding: 7px 10px; border: 1px solid #111; background: #111; color: #fff; cursor: pointer; }
+.account-box button { padding: 7px 10px; border: 1px solid #111; background: #111; color: #fff; cursor: pointer; }
+.account-box .row button:last-child { background: #fff; color: #111; }
 .save-box { display: flex; flex-wrap: wrap; gap: 6px; border: 1px solid #111; padding: 8px; font-size: 13px; }
 .save-box span { flex-basis: 100%; }
 .save-box button { padding: 6px 10px; border: 1px solid #111; background: #111; color: #fff; cursor: pointer; }

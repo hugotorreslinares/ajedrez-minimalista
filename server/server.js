@@ -6,6 +6,7 @@
 // en su navegador (localStorage), así conserva su color al volver.
 // Uso: npm run build && npm start   (PORT por defecto 3000)
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +28,166 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
+// --- Cuentas e historial en la nube (archivo JSON, sin BD ni proveedores) ---
+const storeFile = path.join(dataDir, 'store.json');
+let store = { users: [], games: [], sessions: {} };
+
+function loadStore() {
+  try {
+    if (!fs.existsSync(storeFile)) return;
+    const parsed = JSON.parse(fs.readFileSync(storeFile, 'utf8'));
+    if (Array.isArray(parsed.users)) store.users = parsed.users;
+    if (Array.isArray(parsed.games)) store.games = parsed.games;
+    if (parsed.sessions && typeof parsed.sessions === 'object') store.sessions = parsed.sessions;
+  } catch (e) {
+    console.error('No se pudo cargar store.json:', e.message);
+  }
+}
+loadStore();
+
+let storeTimer = null;
+function scheduleSaveStore() {
+  if (storeTimer) return;
+  storeTimer = setTimeout(() => {
+    storeTimer = null;
+    try {
+      fs.mkdirSync(dataDir, { recursive: true });
+      const tmp = storeFile + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(store, null, 2));
+      fs.renameSync(tmp, storeFile);
+    } catch (e) {
+      console.error('No se pudo guardar store.json:', e.message);
+    }
+  }, 100);
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return salt + ':' + crypto.scryptSync(password, salt, 64).toString('hex');
+}
+
+function verifyPassword(password, stored) {
+  const parts = String(stored || '').split(':');
+  if (parts.length !== 2) return false;
+  const candidate = crypto.scryptSync(password, parts[0], 64);
+  const expected = Buffer.from(parts[1], 'hex');
+  return expected.length === candidate.length && crypto.timingSafeEqual(expected, candidate);
+}
+
+function jsonRes(res, status, obj) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(obj));
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (chunk) => {
+      data += chunk;
+      if (data.length > 16384) req.destroy();
+    });
+    req.on('end', () => {
+      try { resolve(data ? JSON.parse(data) : {}); } catch (e) { reject(e); }
+    });
+    req.on('error', reject);
+  });
+}
+
+function authUser(req) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) return null;
+  const userId = store.sessions[token];
+  return store.users.find((u) => u.id === userId) || null;
+}
+
+async function handleApi(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type');
+  if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
+  const url = new URL(req.url, 'http://localhost');
+  const route = url.pathname;
+  try {
+    if (req.method === 'POST' && (route === '/api/register' || route === '/api/login')) {
+      const body = await readBody(req);
+      const name = String(body.name || '').trim();
+      const password = String(body.password || '');
+      if (name.length < 2 || name.length > 24) return jsonRes(res, 400, { error: 'El nombre debe tener entre 2 y 24 caracteres.' });
+      if (password.length < 4) return jsonRes(res, 400, { error: 'La clave debe tener al menos 4 caracteres.' });
+      let user = store.users.find((u) => u.name.toLowerCase() === name.toLowerCase());
+      if (route === '/api/register') {
+        if (user) return jsonRes(res, 409, { error: 'Ese nombre ya está en uso. Prueba iniciar sesión.' });
+        user = {
+          id: 'u' + Date.now().toString(36) + crypto.randomBytes(4).toString('hex'),
+          name,
+          pass: hashPassword(password),
+          createdAt: Date.now(),
+        };
+        store.users.push(user);
+      } else if (!user || !verifyPassword(password, user.pass)) {
+        return jsonRes(res, 401, { error: 'Usuario o clave incorrectos.' });
+      }
+      const token = crypto.randomBytes(24).toString('hex');
+      store.sessions[token] = user.id;
+      scheduleSaveStore();
+      return jsonRes(res, 200, { token, name: user.name });
+    }
+
+    const user = authUser(req);
+    if (!user) return jsonRes(res, 401, { error: 'Sesión inválida. Inicia sesión de nuevo.' });
+
+    if (req.method === 'GET' && route === '/api/me') return jsonRes(res, 200, { name: user.name });
+
+    if (req.method === 'POST' && route === '/api/games') {
+      const body = await readBody(req);
+      const game = {
+        id: 'g' + Date.now().toString(36) + crypto.randomBytes(4).toString('hex'),
+        userId: user.id,
+        clientId: typeof body.clientId === 'string' ? body.clientId : null,
+        signature: typeof body.signature === 'string' ? body.signature.slice(0, 500) : null,
+        result: body.result,
+        mode: body.mode || null,
+        myColor: body.myColor || null,
+        whiteName: body.whiteName || null,
+        blackName: body.blackName || null,
+        myName: body.myName || null,
+        difficulty: body.difficulty || null,
+        movesText: String(body.movesText || '').slice(0, 4000),
+        movesTotal: Number(body.movesTotal) || 0,
+        endedAt: body.endedAt || new Date().toISOString(),
+        startedAt: body.startedAt || null,
+      };
+      store.games.push(game);
+      const own = store.games.filter((g) => g.userId === user.id);
+      if (own.length > 500) store.games = store.games.filter((g) => g.userId !== user.id || own.indexOf(g) >= own.length - 500);
+      scheduleSaveStore();
+      return jsonRes(res, 201, { game });
+    }
+
+    if (req.method === 'GET' && route === '/api/games') {
+      const games = store.games.filter((g) => g.userId === user.id).reverse();
+      return jsonRes(res, 200, { games });
+    }
+
+    if (req.method === 'DELETE' && route.startsWith('/api/games/')) {
+      const id = decodeURIComponent(route.slice('/api/games/'.length));
+      store.games = store.games.filter((g) => !(g.userId === user.id && (g.id === id || g.clientId === id)));
+      scheduleSaveStore();
+      return jsonRes(res, 200, { ok: true });
+    }
+
+    return jsonRes(res, 404, { error: 'Ruta no encontrada.' });
+  } catch (e) {
+    return jsonRes(res, 400, { error: 'Solicitud inválida.' });
+  }
+}
+
 const server = http.createServer((req, res) => {
+  if ((req.url || '').startsWith('/api/')) {
+    handleApi(req, res).catch(() => { try { jsonRes(res, 500, { error: 'Error del servidor.' }); } catch (e) { /* noop */ } });
+    return;
+  }
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
   const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\//, '');
   const filePath = path.normalize(path.join(distDir, rel));

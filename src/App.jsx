@@ -133,6 +133,29 @@ function relayUrlForPage() {
 const SAVE_KEY = 'ajedrez-guardada-v1';
 const NAME_KEY = 'ajedrez-nombre';
 
+const ACCOUNT_KEY = 'ajedrez-account';
+const SYNC_KEY = 'ajedrez-synced-games';
+
+function loadAccount() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null');
+    return parsed && parsed.name && parsed.token ? parsed : null;
+  } catch (e) { return null; }
+}
+
+function loadSyncedIds() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SYNC_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) { return []; }
+}
+
+function apiBaseFromRelay() {
+  const relay = relayUrlForPage();
+  if (!relay) return null;
+  return relay.replace(/^ws/, 'http').replace(/\/ws$/, '');
+}
+
 function loadPlayerName() {
   try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; }
 }
@@ -261,6 +284,12 @@ export default function App() {
   const [playerName, setPlayerName] = useState(loadPlayerName);
   const [opponentName, setOpponentName] = useState('');
   const [pendingAction, setPendingAction] = useState(null);
+  const [account, setAccount] = useState(loadAccount);
+  const [acctUser, setAcctUser] = useState('');
+  const [acctPass, setAcctPass] = useState('');
+  const [accountMsg, setAccountMsg] = useState('');
+  const accountRef = useRef(account);
+  accountRef.current = account;
   const nameInputRef = useRef(null);
   const playerNameRef = useRef(playerName);
   playerNameRef.current = playerName;
@@ -338,6 +367,7 @@ export default function App() {
   else statusText = 'Turno: ' + (game.turn === 'w' ? 'blancas' : 'negras') + (check ? ' (jaque)' : '');
   const whiteName = mode === 'online' ? (myColor === 'w' ? playerName || 'Tú' : opponentName || 'Rival') : '';
   const blackName = mode === 'online' ? (myColor === 'b' ? playerName || 'Tú' : opponentName || 'Rival') : '';
+  const apiBase = apiBaseFromRelay();
 
   useEffect(() => {
     return () => {
@@ -428,6 +458,7 @@ export default function App() {
       myName: mode === 'online' ? playerName : null,
     };
     setArchive((prev) => (prev.some((r) => r.id === gameId || r.signature === signature) ? prev : [...prev, record]));
+    uploadGameRecord(record);
   }, [terminal, check, game, ui, gameId, mode, isOnline, myColor, difficulty, archive, resignedBy, whiteName, blackName, playerName]);
 
   // Tras archivar la renuncia, salir de la sala: URL sin código y al menú,
@@ -580,6 +611,115 @@ export default function App() {
     try { if (wsRef.current) wsRef.current.close(); } catch (e) { /* ya cerrado */ }
     wsRef.current = null;
   }
+
+  async function accountRequest(path, opts) {
+    if (!apiBase) throw new Error('Este servidor no tiene cuentas activas.');
+    const res = await fetch(apiBase + path, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...(accountRef.current ? { Authorization: 'Bearer ' + accountRef.current.token } : {}),
+      },
+      ...(opts || {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Error del servidor.');
+    return data;
+  }
+
+  function markSynced(id) {
+    try {
+      const ids = new Set(loadSyncedIds());
+      ids.add(id);
+      localStorage.setItem(SYNC_KEY, JSON.stringify([...ids]));
+    } catch (e) { /* noop */ }
+  }
+
+  async function uploadGameRecord(record) {
+    if (!apiBase || !accountRef.current) return;
+    try {
+      await accountRequest('/api/games', { method: 'POST', body: JSON.stringify({ ...record, clientId: record.id }) });
+      markSynced(record.id);
+    } catch (e) { /* se reintentará al iniciar sesión */ }
+  }
+
+  async function loadCloudGames() {
+    if (!apiBase || !accountRef.current) return;
+    try {
+      const data = await accountRequest('/api/games');
+      const cloud = Array.isArray(data.games) ? data.games : [];
+      cloud.forEach((g) => { if (g.clientId) markSynced(g.clientId); });
+      setArchive((prev) => {
+        const byId = new Map(prev.map((r) => [r.id, r]));
+        cloud.forEach((g) => {
+          const localId = g.clientId || g.id;
+          if (byId.has(localId)) return;
+          byId.set(localId, {
+            id: localId,
+            signature: g.signature || '',
+            endedAt: g.endedAt,
+            startedAt: g.startedAt || g.endedAt,
+            mode: g.mode || 'local',
+            myColor: g.myColor || null,
+            difficulty: g.difficulty || null,
+            result: g.result,
+            movesTotal: g.movesTotal || 0,
+            movesText: g.movesText || '',
+            whiteName: g.whiteName || null,
+            blackName: g.blackName || null,
+            myName: g.myName || null,
+          });
+        });
+        return [...byId.values()].sort((a, b) => new Date(a.endedAt) - new Date(b.endedAt));
+      });
+    } catch (e) {
+      setAccountMsg(e.message || 'No se pudo cargar tu historial.');
+    }
+  }
+
+  async function syncLocalArchiveToCloud(currentArchive) {
+    const synced = new Set(loadSyncedIds());
+    for (const rec of currentArchive) {
+      if (synced.has(rec.id)) continue;
+      await uploadGameRecord(rec);
+    }
+  }
+
+  async function submitAccount(kind) {
+    const name = acctUser.trim();
+    if (name.length < 2 || name.length > 24) { setAccountMsg('El nombre debe tener entre 2 y 24 caracteres.'); return; }
+    if (acctPass.length < 4) { setAccountMsg('La clave debe tener al menos 4 caracteres.'); return; }
+    try {
+      const data = await accountRequest(kind === 'register' ? '/api/register' : '/api/login', {
+        method: 'POST',
+        body: JSON.stringify({ name, password: acctPass }),
+      });
+      const acc = { name: data.name, token: data.token };
+      accountRef.current = acc;
+      setAccount(acc);
+      try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(acc)); } catch (e) { /* noop */ }
+      setPlayerName(data.name);
+      playerNameRef.current = data.name;
+      setAcctPass('');
+      setAccountMsg('');
+      await syncLocalArchiveToCloud(archive);
+      await loadCloudGames();
+    } catch (e) {
+      setAccountMsg(e.message || 'No se pudo iniciar sesión.');
+    }
+  }
+
+  function logoutAccount() {
+    accountRef.current = null;
+    setAccount(null);
+    setAcctPass('');
+    setAccountMsg('');
+    try { localStorage.removeItem(ACCOUNT_KEY); } catch (e) { /* noop */ }
+  }
+
+  useEffect(() => {
+    if (accountRef.current) loadCloudGames();
+    // Solo al montar: cargar el historial sincronizado si hay sesión.
+  }, []);
 
   function confirmName() {
     const name = playerName.trim();
@@ -896,6 +1036,27 @@ export default function App() {
             </div>
             <p className="side-substatus" aria-live="polite">{onlineStatus}</p>
           </>
+        ) : null}
+
+        {apiBase ? (
+          account ? (
+            <div className="side-section account-box">
+              <span className="side-label">Tu cuenta</span>
+              <span>Hola, <strong>{account.name}</strong></span>
+              <button type="button" onClick={logoutAccount}>Cerrar sesión</button>
+            </div>
+          ) : (
+            <div className="side-section account-box">
+              <span className="side-label">Tu cuenta · historial en la nube</span>
+              <input type="text" placeholder="Usuario" aria-label="Usuario de la cuenta" autoComplete="username" maxLength={24} value={acctUser} onChange={(e) => setAcctUser(e.target.value)} />
+              <input type="password" placeholder="Clave" aria-label="Clave de la cuenta" autoComplete="current-password" value={acctPass} onChange={(e) => setAcctPass(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submitAccount('login'); }} />
+              <div className="row">
+                <button type="button" onClick={() => submitAccount('login')}>Entrar</button>
+                <button type="button" onClick={() => submitAccount('register')}>Crear cuenta</button>
+              </div>
+              {accountMsg ? <p className="tab-hint">{accountMsg}</p> : null}
+            </div>
+          )
         ) : null}
 
         {mode === 'menu' ? (
