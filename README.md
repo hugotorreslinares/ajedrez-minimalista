@@ -92,7 +92,7 @@ El <head> de index.html incluye título y descripción optimizados, canonical, r
 
 ## Estudio
 
-Pestaña Estudio en el menú: cinco líneas maestras (Apertura Italiana, Siciliana Najdorf, Defensa Francesa, Gambito Evans y Gambito de Dama Aceptado) en src/studies.js, cada una con autor/origen, explicación, ideas clave y una curiosidad. Se reproducen jugada a jugada desde el sidebar (siguiente/anterior/reiniciar) y desde cualquier posición puedes seguir explorando libremente. El test del motor valida que todas las líneas sean legales. La pestaña incluye además el Puzzle diario (mate en 1 generado deterministicamente por fecha en src/puzzles.js, con feedback si juegas otra jugada) y la reproducción automática con botón play/pausa y velocidades.
+Pestaña Estudio en el menú: cinco líneas maestras (Apertura Italiana, Siciliana Najdorf, Defensa Francesa, Gambito Evans y Gambito de Dama Aceptado) en src/studies.js, cada una con autor/origen, explicación, ideas clave y una curiosidad. Se reproducen jugada a jugada desde el sidebar (siguiente/anterior/reiniciar) y desde cualquier posición puedes seguir explorando libremente. El test del motor valida que todas las líneas sean legales. La misma pestaña incluye tres Partidas famosas reproducibles (Ópera de Morphy, Inmortal de Anderssen y del Siglo de Fischer–Byrne) en src/games.js, con anotaciones en las jugadas clave y validación de cada línea hasta el mate final en los tests. La pestaña incluye además el Puzzle diario (mate en 1 generado deterministicamente por fecha en src/puzzles.js, con feedback si juegas otra jugada) y la reproducción automática con botón play/pausa y velocidades.
 
 ## Guardar y continuar después
 

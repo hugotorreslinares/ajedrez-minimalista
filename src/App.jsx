@@ -6,6 +6,7 @@ import {
   inCheck, notation, capturedPiece, sqName, findKing, findBestMove, analyzePosition, positionKey, insufficientMaterial,
 } from './engine.js';
 import { STUDIES } from './studies.js';
+import { GAMES } from './games.js';
 import { dailyPuzzle } from './puzzles.js';
 
 // Piezas SVG con relleno explícito: blancas rellenas de blanco con borde negro.
@@ -523,7 +524,7 @@ export default function App() {
     }));
     return diff;
   }, [game]);
-  const currentStudy = STUDIES.find((s) => s.id === studyId) || STUDIES[0];
+  const currentStudy = [...STUDIES, ...GAMES].find((s) => s.id === studyId) || STUDIES[0];
   const studyPly = ui.coords.length;
   const nextStudyCoords = studyPly < currentStudy.moves.length ? currentStudy.moves[studyPly] : null;
   const nextStudyMove = nextStudyCoords ? findMove(game, sqCoord(nextStudyCoords[0]), sqCoord(nextStudyCoords[1])) : null;
@@ -1830,6 +1831,13 @@ export default function App() {
                     <span className="study-item-sub">{s.subtitle}</span>
                   </button>
                 ))}
+                <span className="side-label">Partidas famosas</span>
+                {GAMES.map((g) => (
+                  <button key={g.id} type="button" className="study-item" onClick={() => loadStudy(g)}>
+                    <span className="study-item-title">{g.title}</span>
+                    <span className="study-item-sub">{g.subtitle} · {g.creator}</span>
+                  </button>
+                ))}
               </div>
             ) : null}
 
@@ -1855,6 +1863,9 @@ export default function App() {
               <button type="button" onClick={goToMenu}><span className="ic">☰</span><span className="label">Menú principal</span></button>
             </nav>
             <p className="tab-hint">{studyDeviated ? 'Saliste de la línea: sigue explorando libremente o reinicia el estudio.' : 'Jugada ' + studyPly + '/' + currentStudy.moves.length + ' — también puedes mover libremente.'}</p>
+            {currentStudy.annotations && currentStudy.annotations[studyPly] ? (
+              <p className="study-text study-note"><strong>Jug {studyPly}:</strong> {currentStudy.annotations[studyPly]}</p>
+            ) : null}
             <div className="side-section study-info">
               <span className="side-label">Estudio</span>
               <h2 className="study-title">{currentStudy.title}</h2>

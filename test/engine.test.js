@@ -1,6 +1,7 @@
 import assert from 'node:assert';
 import { initialState, legalMoves, allLegalMoves, applyMove, inCheck, evaluate, findBestMove, analyzePosition, positionKey, insufficientMaterial } from '../src/engine.js';
 import { STUDIES } from '../src/studies.js';
+import { GAMES } from '../src/games.js';
 
 function sq(s) { return { r: 8 - Number(s[1]), c: 'abcdefgh'.indexOf(s[0]) }; }
 function play(state, from, to) {
@@ -117,5 +118,18 @@ assert.strictEqual(insufficientMaterial(bareState([['n', 'b', 'g8']]).board), tr
 assert.strictEqual(insufficientMaterial(bareState([['b', 'w', 'c1'], ['b', 'b', 'f8']]).board), true, 'same-colour bishops draw');
 assert.strictEqual(insufficientMaterial(bareState([['b', 'w', 'c1'], ['b', 'b', 'c8']]).board), false, 'opposite-colour bishops can mate');
 assert.strictEqual(insufficientMaterial(bareState([['p', 'w', 'e2']]).board), false, 'pawn can mate');
+
+for (const game of GAMES) {
+  let gg = initialState();
+  for (const [f, t] of game.moves) {
+    const F = sq(f);
+    const T = sq(t);
+    const mv = legalMoves(gg, F.r, F.c).find((m) => m.to.r === T.r && m.to.c === T.c);
+    assert(mv, game.id + ' legal game line: ' + f + '-' + t);
+    gg = applyMove(gg, mv);
+  }
+  assert.strictEqual(allLegalMoves(gg, gg.turn).length, 0, game.id + ' ends in mate');
+  assert.strictEqual(inCheck(gg.board, gg.turn), true, game.id + ' ends in check');
+}
 
 console.log('ok: 20 opening moves, fools mate, en passant, castling, cpu mate-in-1, promotion');
