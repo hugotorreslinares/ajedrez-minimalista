@@ -354,6 +354,8 @@ export default function App() {
   const [savedGame, setSavedGame] = useState(loadSavedGame);
   const [archive, setArchive] = useState(loadArchive);
   const [showArchive, setShowArchive] = useState(false);
+  const [showStudies, setShowStudies] = useState(false);
+  const [showGames, setShowGames] = useState(false);
   const [animations, setAnimations] = useState([]);
   const animIdRef = useRef(0);
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
@@ -1816,19 +1818,20 @@ export default function App() {
               <div className="side-section">
                 <p className="tab-hint">Jugadas maestras explicadas: reproduce la línea en el tablero y explora libremente.</p>
                 <button type="button" className="primary" onClick={loadPuzzle}>♟ Puzzle diario (mate en 1)</button>
-                {STUDIES.map((s) => (
+                <button type="button" className="study-toggle" aria-expanded={showStudies} onClick={() => setShowStudies((v) => !v)}><span>Aperturas famosas</span><span>{showStudies ? '▾' : '▸'}</span></button>
+                {showStudies ? STUDIES.map((s) => (
                   <button key={s.id} type="button" className="study-item" onClick={() => loadStudy(s)}>
                     <span className="study-item-title">{s.title}</span>
                     <span className="study-item-sub">{s.subtitle}</span>
                   </button>
-                ))}
-                <span className="side-label">Partidas famosas</span>
-                {GAMES.map((g) => (
+                )) : null}
+                <button type="button" className="study-toggle" aria-expanded={showGames} onClick={() => setShowGames((v) => !v)}><span>Partidas famosas</span><span>{showGames ? '▾' : '▸'}</span></button>
+                {showGames ? GAMES.map((g) => (
                   <button key={g.id} type="button" className="study-item" onClick={() => loadStudy(g)}>
                     <span className="study-item-title">{g.title}</span>
                     <span className="study-item-sub">{g.subtitle} · {g.creator}</span>
                   </button>
-                ))}
+                )) : null}
               </div>
             ) : null}
 

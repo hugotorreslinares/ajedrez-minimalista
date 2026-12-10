@@ -358,6 +358,19 @@ button { font: inherit; }
 .analysis-row-btn:hover { background: #f0f0ea; }
 .analysis-row-btn.active { background: #e4e4dc; outline: 1px solid #111; }
 
+.study-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #111;
+  background: #111;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 14px;
+}
 .study-item { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid #111; background: #fff; color: #111; cursor: pointer; }
 .study-item-title { font-weight: 650; font-size: 14px; }
 .study-item-sub { font-size: 12px; color: #555; }
