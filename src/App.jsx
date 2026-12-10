@@ -5,6 +5,7 @@ import {
   GLYPH, initialState, legalMoves, allLegalMoves, applyMove,
   inCheck, notation, capturedPiece, sqName, findKing, findBestMove, analyzePosition, positionKey,
 } from './engine.js';
+import { STUDIES } from './studies.js';
 
 // Piezas SVG con relleno explícito: blancas rellenas de blanco con borde negro.
 const PieceIcon = React.memo(function PieceIcon({ piece }) {
@@ -196,6 +197,8 @@ function urlBase64ToUint8Array(base64String) {
   return output;
 }
 
+function sqCoord(s) { return { r: 8 - Number(s[1]), c: 'abcdefgh'.indexOf(s[0]) }; }
+
 function formatClock(sec) {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -229,6 +232,7 @@ function resultClass(rec) {
 function recordModeLabel(rec) {
   if (rec.mode === 'cpu') return 'CPU ' + (rec.difficulty === 'facil' ? 'Fácil' : rec.difficulty === 'dificil' ? 'Difícil' : 'Normal');
   if (rec.mode === 'online') return 'Online';
+  if (rec.mode === 'study') return 'Estudio';
   return 'Local · 2 jugadores';
 }
 const PLAYER_KEY = 'ajedrez-player-id-v1';
@@ -349,6 +353,7 @@ export default function App() {
   const animIdRef = useRef(0);
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
   const [cpuColor, setCpuColor] = useState('w');
+  const [studyId, setStudyId] = useState(STUDIES[0].id);
   const [soundOn, setSoundOn] = useState(() => {
     try { return localStorage.getItem('ajedrez-sonido') !== '0'; } catch (e) { return true; }
   });
@@ -447,6 +452,16 @@ export default function App() {
   const whiteName = mode === 'online' ? (myColor === 'w' ? playerName || 'Tú' : opponentName || 'Rival') : '';
   const blackName = mode === 'online' ? (myColor === 'b' ? playerName || 'Tú' : opponentName || 'Rival') : '';
   const apiBase = apiBaseFromRelay();
+  const currentStudy = STUDIES.find((s) => s.id === studyId) || STUDIES[0];
+  const studyPly = ui.coords.length;
+  const nextStudyCoords = studyPly < currentStudy.moves.length ? currentStudy.moves[studyPly] : null;
+  const nextStudyMove = nextStudyCoords ? findMove(game, sqCoord(nextStudyCoords[0]), sqCoord(nextStudyCoords[1])) : null;
+  const studyDeviated = !!nextStudyCoords && ui.coords.some((coord, i) => {
+    if (i >= currentStudy.moves.length) return false;
+    const expFrom = sqCoord(currentStudy.moves[i][0]);
+    const expTo = sqCoord(currentStudy.moves[i][1]);
+    return coord.from.r !== expFrom.r || coord.from.c !== expFrom.c || coord.to.r !== expTo.r || coord.to.c !== expTo.c;
+  });
   let outcome = null;
   if (resignedBy) outcome = { winner: resignedBy === 'w' ? 'b' : 'w' };
   else if (terminal) outcome = { winner: check ? (game.turn === 'w' ? 'b' : 'w') : null };
@@ -542,7 +557,7 @@ export default function App() {
       signature,
       endedAt: new Date().toISOString(),
       startedAt: new Date(startedAtRef.current).toISOString(),
-      mode: mode === 'cpu' ? 'cpu' : isOnline ? 'online' : 'local',
+      mode: mode === 'cpu' ? 'cpu' : mode === 'study' ? 'study' : isOnline ? 'online' : 'local',
       myColor: mode === 'cpu' ? myColor : isOnline ? myColor : null,
       difficulty: mode === 'cpu' ? difficulty : null,
       result,
@@ -1361,6 +1376,33 @@ export default function App() {
     })();
   }
 
+  function loadStudy(study) {
+    cleanupPeer();
+    maybeCloseMobile();
+    setMode('study');
+    setNavTab('study');
+    setStudyId(study.id);
+    setIsOnline(false);
+    setMyColor(null);
+    setFlipped(false);
+    setRoomCode(null);
+    resetBoard();
+    setOnlineStatus(study.title);
+  }
+
+  function stepForward() {
+    if (!nextStudyMove || studyDeviated) return;
+    dispatchMoveWithAnimation(nextStudyMove, game);
+    setSelected(null);
+  }
+
+  function stepBack() {
+    if (ui.coords.length === 0) return;
+    setAnimations([]);
+    setSelected(null);
+    dispatch({ type: 'REBUILD', coords: ui.coords.slice(0, ui.coords.length - 1) });
+  }
+
   function handleReset() {
     maybeCloseMobile();
     resetBoard();
@@ -1419,7 +1461,7 @@ export default function App() {
       {sidebarOpen ? (
         <button type="button" className="side-backdrop" aria-label="Cerrar menú" onClick={() => setSidebarOpen(false)} />
       ) : null}
-      {mode !== 'menu' ? (
+      {mode !== 'menu' && mode !== 'study' ? (
         <div className="mobile-clocks" aria-label="Reloj y turno">
           <span className={'mclock' + (game.turn === 'w' && !terminal ? ' active' : '')}>♔{whiteName ? ' ' + whiteName : ''} {formatClock(clocks.w)}</span>
           <span className="mclock-status" aria-live="polite">{statusText}</span>
@@ -1440,7 +1482,7 @@ export default function App() {
         </div>
 
         <button type="button" className="ghost-btn sound-toggle" aria-pressed={soundOn} onClick={toggleSound}><span className="ic">{soundOn ? '🔊' : '🔇'}</span><span className="label">{soundOn ? 'Sonido activado' : 'Sonido desactivado'}</span></button>
-        {mode !== 'menu' ? (
+        {mode !== 'menu' && mode !== 'study' ? (
           <>
             <div className="clocks" aria-label="Reloj de la partida">
               <div className={'clockrow' + (game.turn === 'w' && !terminal ? ' active' : '')}><span>♔{whiteName ? ' ' + whiteName : ''}</span><span>{formatClock(clocks.w)}</span></div>
@@ -1485,6 +1527,7 @@ export default function App() {
               <button type="button" className={navTab === 'cpu' ? 'active' : ''} aria-pressed={navTab === 'cpu'} onClick={() => setNavTab('cpu')}><span className="ic">⚙</span><span className="label">Computadora</span></button>
               <button type="button" className={navTab === 'online' ? 'active' : ''} aria-pressed={navTab === 'online'} onClick={() => setNavTab('online')}><span className="ic">◎</span><span className="label">Online</span></button>
               <button type="button" className={navTab === 'local' ? 'active' : ''} aria-pressed={navTab === 'local'} onClick={() => setNavTab('local')}><span className="ic">♟</span><span className="label">Local</span></button>
+              <button type="button" className={navTab === 'study' ? 'active' : ''} aria-pressed={navTab === 'study'} onClick={() => setNavTab('study')}><span className="ic">▤</span><span className="label">Estudio</span></button>
             </nav>
 
             {navTab === 'cpu' ? (
@@ -1521,6 +1564,18 @@ export default function App() {
               </div>
             ) : null}
 
+            {navTab === 'study' ? (
+              <div className="side-section">
+                <p className="tab-hint">Jugadas maestras explicadas: reproduce la línea en el tablero y explora libremente.</p>
+                {STUDIES.map((s) => (
+                  <button key={s.id} type="button" className="study-item" onClick={() => loadStudy(s)}>
+                    <span className="study-item-title">{s.title}</span>
+                    <span className="study-item-sub">{s.subtitle}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
             {navTab === 'local' ? (
               <div className="side-section">
                 <p className="tab-hint">Dos jugadores en este dispositivo, por turnos.</p>
@@ -1531,6 +1586,27 @@ export default function App() {
             <button type="button" className="ghost-btn" aria-pressed={showArchive} onClick={() => setShowArchive((v) => !v)}>
               {showArchive ? 'Ocultar partidas' : 'Partidas terminadas'} ({archive.length})
             </button>
+          </>
+        ) : mode === 'study' ? (
+          <>
+            <nav className="side-nav" aria-label="Estudio">
+              <button type="button" disabled={!nextStudyMove || studyDeviated} onClick={stepForward}><span className="ic">▶</span><span className="label">{studyDeviated ? 'Fuera de la línea' : nextStudyMove ? 'Siguiente: ' + notation(game, nextStudyMove) : studyPly >= currentStudy.moves.length ? 'Fin de la línea' : 'Fuera de la línea'}</span></button>
+              <button type="button" disabled={ui.coords.length === 0} onClick={stepBack}><span className="ic">↩</span><span className="label">Anterior</span></button>
+              <button type="button" onClick={() => loadStudy(currentStudy)}><span className="ic">↺</span><span className="label">Reiniciar estudio</span></button>
+              <button type="button" onClick={goToMenu}><span className="ic">☰</span><span className="label">Menú principal</span></button>
+            </nav>
+            <p className="tab-hint">{studyDeviated ? 'Saliste de la línea: sigue explorando libremente o reinicia el estudio.' : 'Jugada ' + studyPly + '/' + currentStudy.moves.length + ' — también puedes mover libremente.'}</p>
+            <div className="side-section study-info">
+              <span className="side-label">Estudio</span>
+              <h2 className="study-title">{currentStudy.title}</h2>
+              <p className="study-meta">{currentStudy.subtitle}</p>
+              <p className="study-meta"><strong>{currentStudy.creator}</strong></p>
+              <p className="study-text">{currentStudy.summary}</p>
+              {currentStudy.paragraphs.map((p, i) => <p key={i} className="study-text">{p}</p>)}
+              <span className="side-label">Ideas clave</span>
+              <ul className="study-ideas">{currentStudy.ideas.map((idea, i) => <li key={i}>{idea}</li>)}</ul>
+              <p className="study-text"><em>{currentStudy.trivia}</em></p>
+            </div>
           </>
         ) : (
           <nav className="side-nav" aria-label="Opciones de la partida">

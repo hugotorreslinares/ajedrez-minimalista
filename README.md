@@ -90,6 +90,10 @@ El <head> de index.html incluye título y descripción optimizados, canonical, r
 - Las URLs canónicas y OG apuntan a https://hugotorreslinares.github.io/ajedrez-minimalista/ — si despliegas en otro dominio (Vercel o dominio propio), actualiza canonical, og:url, og:image, el sitemap y el JSON-LD a ese dominio.
 - Google Search Console: agrega la propiedad de la URL, verifica con el método que prefieras (si es por etiqueta meta, pasa el token y se agrega al head), y envía el sitemap.xml. Facebook: usa Sharing Debugger para refrescar la vista previa tras cambiar las etiquetas OG.
 
+## Estudio
+
+Pestaña Estudio en el menú: cinco líneas maestras (Apertura Italiana, Siciliana Najdorf, Defensa Francesa, Gambito Evans y Gambito de Dama Aceptado) en src/studies.js, cada una con autor/origen, explicación, ideas clave y una curiosidad. Se reproducen jugada a jugada desde el sidebar (siguiente/anterior/reiniciar) y desde cualquier posición puedes seguir explorando libremente. El test del motor valida que todas las líneas sean legales.
+
 ## Guardar y continuar después
 
 - Autosave en localStorage: cada jugada se guarda en tu navegador; al volver, la app ofrece «Continuar» o «Descartar» la partida guardada. Ideal para partidas locales en el mismo dispositivo. Limitación: vive solo en ese navegador/dispositivo.

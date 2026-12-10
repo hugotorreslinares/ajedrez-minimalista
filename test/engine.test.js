@@ -1,5 +1,6 @@
 import assert from 'node:assert';
 import { initialState, legalMoves, allLegalMoves, applyMove, inCheck, evaluate, findBestMove, analyzePosition, positionKey } from '../src/engine.js';
+import { STUDIES } from '../src/studies.js';
 
 function sq(s) { return { r: 8 - Number(s[1]), c: 'abcdefgh'.indexOf(s[0]) }; }
 function play(state, from, to) {
@@ -77,5 +78,16 @@ assert.notStrictEqual(positionKey(rightsChanged), key0, 'castling rights are par
 s = initialState();
 s = play(s, 'e2', 'e4'); s = play(s, 'a7', 'a6'); s = play(s, 'e4', 'e5'); s = play(s, 'd7', 'd5');
 assert(positionKey(s).endsWith(' d6'), 'en passant square counts when capture is possible: ' + positionKey(s));
+
+for (const study of STUDIES) {
+  let sg = initialState();
+  for (const [f, t] of study.moves) {
+    const F = sq(f);
+    const T = sq(t);
+    const mv = legalMoves(sg, F.r, F.c).find((m) => m.to.r === T.r && m.to.c === T.c);
+    assert(mv, study.id + ' legal line: ' + f + '-' + t);
+    sg = applyMove(sg, mv);
+  }
+}
 
 console.log('ok: 20 opening moves, fools mate, en passant, castling, cpu mate-in-1, promotion');
