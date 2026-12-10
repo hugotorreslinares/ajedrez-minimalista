@@ -1767,7 +1767,7 @@ export default function App() {
       <section className="board-area">
         {view3d ? (
           <Suspense fallback={<div className="board3d-wrap board3d-loading">Cargando 3D…</div>}>
-            <Board3D game={game} flipped={flipped} selected={selected} legalMoves={selectedMoves} checkSquare={check && kingPos ? kingPos : null} onSquare={handleSquare} />
+            <Board3D game={game} flipped={flipped} selected={selected} legalMoves={selectedMoves} checkSquare={check && kingPos ? kingPos : null} showCoords={mode === 'study'} onSquare={handleSquare} />
           </Suspense>
         ) : (
         <div className="board" role="grid" aria-label="Tablero de ajedrez">
@@ -1784,6 +1784,8 @@ export default function App() {
                 onClick={() => handleSquare(r, c)}
               >
                 {piece && !animations.some((a) => a.to.r === r && a.to.c === c) ? <PieceIcon piece={piece} /> : null}
+                {mode === 'study' && r === (flipped ? 0 : 7) ? <span className="coord coord-file">{'abcdefgh'[c]}</span> : null}
+                {mode === 'study' && c === (flipped ? 7 : 0) ? <span className="coord coord-rank">{8 - r}</span> : null}
               </button>
             );
           }))}

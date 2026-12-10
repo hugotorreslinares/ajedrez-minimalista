@@ -119,11 +119,11 @@ function createGeometries() {
   };
 }
 
-export default function Board3D({ game, flipped, selected, legalMoves, checkSquare, onSquare }) {
+export default function Board3D({ game, flipped, selected, legalMoves, checkSquare, showCoords, onSquare }) {
   const containerRef = useRef(null);
   const sceneRef = useRef(null);
   const propsRef = useRef({});
-  propsRef.current = { game, flipped, selected, legalMoves, checkSquare, onSquare };
+  propsRef.current = { game, flipped, selected, legalMoves, checkSquare, showCoords, onSquare };
 
   useEffect(() => {
     const container = containerRef.current;
@@ -201,6 +201,44 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
     scene.add(piecesGroup);
     const highlightsGroup = new THREE.Group();
     scene.add(highlightsGroup);
+
+    function makeLabel(text) {
+      const cnv = document.createElement('canvas');
+      cnv.width = 128;
+      cnv.height = 128;
+      const cx = cnv.getContext('2d');
+      cx.font = '700 72px system-ui, sans-serif';
+      cx.textAlign = 'center';
+      cx.textBaseline = 'middle';
+      cx.fillStyle = '#111111';
+      cx.fillText(text, 64, 68);
+      const tex = new THREE.CanvasTexture(cnv);
+      tex.anisotropy = 4;
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+      spr.scale.set(0.55, 0.55, 1);
+      return spr;
+    }
+    const coordsGroup = new THREE.Group();
+    for (let c = 0; c < 8; c++) {
+      const letter = 'abcdefgh'[c];
+      const near = makeLabel(letter);
+      near.position.set(c - 3.5, 0.08, 4.4);
+      coordsGroup.add(near);
+      const far = makeLabel(letter);
+      far.position.set(c - 3.5, 0.08, -4.4);
+      coordsGroup.add(far);
+    }
+    for (let r = 0; r < 8; r++) {
+      const num = String(8 - r);
+      const left = makeLabel(num);
+      left.position.set(-4.4, 0.08, r - 3.5);
+      coordsGroup.add(left);
+      const right = makeLabel(num);
+      right.position.set(4.4, 0.08, r - 3.5);
+      coordsGroup.add(right);
+    }
+    coordsGroup.visible = !!propsRef.current.showCoords;
+    scene.add(coordsGroup);
 
     function rebuild() {
       const p = propsRef.current;
@@ -290,7 +328,8 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
     }
     loop();
 
-    sceneRef.current = { rebuild, controls, camera };
+    sceneRef.current = { rebuild, controls, camera, coordsGroup };
+    coordsGroup.visible = !!propsRef.current.showCoords;
 
     return () => {
       cancelAnimationFrame(raf);
@@ -299,7 +338,7 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
       renderer.domElement.removeEventListener('pointerup', onUp);
       controls.dispose();
       scene.traverse((obj) => {
-        if (obj.isMesh && obj.material) {
+        if ((obj.isMesh || obj.isSprite) && obj.material) {
           const list = Array.isArray(obj.material) ? obj.material : [obj.material];
           list.forEach((m) => m.dispose());
         }
@@ -316,6 +355,10 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
   useEffect(() => {
     if (sceneRef.current) sceneRef.current.rebuild();
   }, [game, flipped, selected, legalMoves, checkSquare]);
+
+  useEffect(() => {
+    if (sceneRef.current) sceneRef.current.coordsGroup.visible = !!showCoords;
+  }, [showCoords]);
 
   const prevFlippedRef = useRef(flipped);
   useEffect(() => {
