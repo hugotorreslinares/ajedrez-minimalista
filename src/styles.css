@@ -182,6 +182,10 @@ button { font: inherit; }
   border: 3px solid rgba(0, 0, 0, 0.7);
 }
 .square.in-check { box-shadow: inset 0 0 0 4px #b00020; }
+.square.last-from { box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.22); }
+.square.last-to { box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.42); }
+.square.hint-from { box-shadow: inset 0 0 0 3px #137333; }
+.square.hint-to { box-shadow: inset 0 0 0 3px #137333, inset 0 0 0 8px rgba(19, 115, 51, 0.25); }
 .square svg { width: 80%; height: 80%; pointer-events: none; }
 .coord { position: absolute; font-size: 9px; line-height: 1; pointer-events: none; opacity: 0.75; }
 .coord-file { right: 2px; bottom: 1px; }
@@ -321,6 +325,7 @@ button { font: inherit; }
 .eval-bar { height: 12px; border: 1px solid #111; background: #111; display: flex; }
 .eval-white { background: #fff; height: 100%; transition: width 0.3s ease; }
 .eval-text { font-size: 13px; color: #333; font-variant-numeric: tabular-nums; }
+.open-name { font-size: 13px; font-weight: 600; color: #111; }
 .analysis-summary { margin: 0; font-size: 12px; color: #333; }
 .analysis-list { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .analysis-list li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }

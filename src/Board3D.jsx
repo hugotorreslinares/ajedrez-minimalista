@@ -119,11 +119,11 @@ function createGeometries() {
   };
 }
 
-export default function Board3D({ game, flipped, selected, legalMoves, checkSquare, showCoords, onSquare }) {
+export default function Board3D({ game, flipped, selected, legalMoves, checkSquare, showCoords, lastMove, hintMove, onSquare }) {
   const containerRef = useRef(null);
   const sceneRef = useRef(null);
   const propsRef = useRef({});
-  propsRef.current = { game, flipped, selected, legalMoves, checkSquare, showCoords, onSquare };
+  propsRef.current = { game, flipped, selected, legalMoves, checkSquare, showCoords, lastMove, hintMove, onSquare };
 
   useEffect(() => {
     const container = containerRef.current;
@@ -169,6 +169,7 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
       frame: new THREE.MeshStandardMaterial({ color: '#3a3a36', roughness: 0.8 }),
       dot: new THREE.MeshStandardMaterial({ color: '#111111', roughness: 0.6 }),
       ring: new THREE.MeshStandardMaterial({ color: '#8a0000', roughness: 0.5 }),
+      hint: new THREE.MeshStandardMaterial({ color: '#137333', roughness: 0.5, emissive: '#137333', emissiveIntensity: 0.35 }),
     };
 
     const boardGroup = new THREE.Group();
@@ -251,6 +252,19 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
           mat.emissiveIntensity = 1;
         }
       }
+      if (p.lastMove) {
+        const fromMat = sqMats[p.lastMove.from.r][p.lastMove.from.c];
+        fromMat.emissive.set('#555555');
+        fromMat.emissiveIntensity = 0.35;
+        const toMat = sqMats[p.lastMove.to.r][p.lastMove.to.c];
+        toMat.emissive.set('#555555');
+        toMat.emissiveIntensity = 0.5;
+      }
+      if (p.hintMove) {
+        const hintFromMat = sqMats[p.hintMove.from.r][p.hintMove.from.c];
+        hintFromMat.emissive.set('#137333');
+        hintFromMat.emissiveIntensity = 0.55;
+      }
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
           const piece = p.game.board[r][c];
@@ -270,6 +284,12 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
         const mat = sqMats[p.checkSquare.r][p.checkSquare.c];
         mat.emissive.set('#8a0000');
         mat.emissiveIntensity = 0.65;
+      }
+      if (p.hintMove) {
+        const hintMarker = new THREE.Mesh(geos.dot, mats.hint);
+        hintMarker.scale.set(1.5, 1.5, 1.5);
+        hintMarker.position.set(p.hintMove.to.c - 3.5, 0.14, p.hintMove.to.r - 3.5);
+        highlightsGroup.add(hintMarker);
       }
       (p.legalMoves || []).forEach((m) => {
         const isCapture = !!capturedPiece(p.game, m);
@@ -354,7 +374,7 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
 
   useEffect(() => {
     if (sceneRef.current) sceneRef.current.rebuild();
-  }, [game, flipped, selected, legalMoves, checkSquare]);
+  }, [game, flipped, selected, legalMoves, checkSquare, lastMove, hintMove]);
 
   useEffect(() => {
     if (sceneRef.current) sceneRef.current.coordsGroup.visible = !!showCoords;

@@ -364,6 +364,7 @@ export default function App() {
   const audioCtxRef = useRef(null);
   const outcomeSoundRef = useRef('');
   const [analysis, setAnalysis] = useState(null);
+  const [hintMove, setHintMove] = useState(null);
   const [analysing, setAnalysing] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState('');
   const analysisRunRef = useRef(0);
@@ -454,6 +455,42 @@ export default function App() {
   const whiteName = mode === 'online' ? (myColor === 'w' ? playerName || 'Tú' : opponentName || 'Rival') : '';
   const blackName = mode === 'online' ? (myColor === 'b' ? playerName || 'Tú' : opponentName || 'Rival') : '';
   const apiBase = apiBaseFromRelay();
+  const lastMove = useMemo(() => {
+    const last = ui.coords[ui.coords.length - 1];
+    return last ? { from: last.from, to: last.to } : null;
+  }, [ui.coords]);
+  const openingName = useMemo(() => {
+    if (mode === 'menu' || mode === 'study' || ui.coords.length < 2) return '';
+    // Prefijo coincidente más largo con alguna línea de estudio: nombra la
+    // familia jugada aunque luego se desvíe de la línea exacta.
+    let bestStudy = null;
+    let bestLen = -1;
+    let tied = false;
+    for (const study of STUDIES) {
+      let len = 0;
+      while (len < ui.coords.length && len < study.moves.length) {
+        const coord = ui.coords[len];
+        const ef = sqCoord(study.moves[len][0]);
+        const et = sqCoord(study.moves[len][1]);
+        if (coord.from.r !== ef.r || coord.from.c !== ef.c || coord.to.r !== et.r || coord.to.c !== et.c) break;
+        len += 1;
+      }
+      if (len > bestLen) { bestLen = len; bestStudy = study; tied = false; }
+      else if (len === bestLen) tied = true;
+    }
+    if (!bestStudy || bestLen < 2) return '';
+    if (tied && bestLen < 4) return '';
+    return bestStudy.title.split('·')[0].trim();
+  }, [ui.coords, mode]);
+  const materialDiff = useMemo(() => {
+    const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+    let diff = 0;
+    game.board.forEach((row) => row.forEach((p) => {
+      if (!p) return;
+      diff += (p.color === 'w' ? values[p.type] : -values[p.type]);
+    }));
+    return diff;
+  }, [game]);
   const currentStudy = STUDIES.find((s) => s.id === studyId) || STUDIES[0];
   const studyPly = ui.coords.length;
   const nextStudyCoords = studyPly < currentStudy.moves.length ? currentStudy.moves[studyPly] : null;
@@ -526,6 +563,7 @@ export default function App() {
   }
 
   function resetBoard() {
+    setHintMove(null);
     setPlaying(false);
     analysisRunRef.current += 1;
     setAnalysis(null);
@@ -624,7 +662,15 @@ export default function App() {
     } catch (e) { /* sin audio */ }
   }
 
+  function showHint() {
+    if (terminal || resignedBy) return;
+    const res = analyzePosition(game);
+    if (!res.bestMove) return;
+    setHintMove({ from: res.bestMove.from, to: res.bestMove.to, text: notation(game, res.bestMove) });
+  }
+
   function dispatchMoveWithAnimation(move, gameSnapshot) {
+    setHintMove(null);
     const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduced) {
       const entries = [];
@@ -1514,6 +1560,7 @@ export default function App() {
                 <div className="eval-white" style={{ width: evalPct + '%' }} />
               </div>
               <span className="eval-text">{evalText}{evalScoreWhite > 30 ? ' (blancas)' : evalScoreWhite < -30 ? ' (negras)' : ' (igualado)'}</span>
+              {openingName ? <span className="open-name">Apertura: {openingName}</span> : null}
             </div>
           </>
         ) : null}
@@ -1636,6 +1683,7 @@ export default function App() {
             ) : null}
             <button type="button" onClick={handleReset}><span className="ic">↺</span><span className="label">Nueva partida</span></button>
             <button type="button" onClick={() => setFlipped((f) => !f)}><span className="ic">⇕</span><span className="label">Girar tablero</span></button>
+            <button type="button" onClick={showHint}><span className="ic">💡</span><span className="label">{hintMove ? 'Sugerencia: ' + hintMove.text : 'Sugerencia'}</span></button>
             {mode === 'online' && isOnline && !resignedBy ? (
               confirmResign ? (
                 <div className="side-group">
@@ -1729,10 +1777,11 @@ export default function App() {
           </div>
         ) : null}
 
-        {ui.capturedByWhite.length > 0 || ui.capturedByBlack.length > 0 ? (
+        {ui.capturedByWhite.length > 0 || ui.capturedByBlack.length > 0 || materialDiff !== 0 ? (
           <div className="captured-box">
             <div><span className="label">Captura ♔: </span>{renderCaptured(ui.capturedByWhite)}</div>
             <div><span className="label">Captura ♚: </span>{renderCaptured(ui.capturedByBlack)}</div>
+            {materialDiff !== 0 ? <div><span className="label">Ventaja: </span>{materialDiff > 0 ? 'blancas +' + materialDiff : 'negras +' + (-materialDiff)}</div> : null}
           </div>
         ) : null}
 
@@ -1766,7 +1815,7 @@ export default function App() {
       <section className="board-area">
         {view3d ? (
           <Suspense fallback={<div className="board3d-wrap board3d-loading">Cargando 3D…</div>}>
-            <Board3D game={game} flipped={flipped} selected={selected} legalMoves={selectedMoves} checkSquare={check && kingPos ? kingPos : null} showCoords={mode === 'study'} onSquare={handleSquare} />
+            <Board3D game={game} flipped={flipped} selected={selected} legalMoves={selectedMoves} checkSquare={check && kingPos ? kingPos : null} showCoords={mode === 'study'} lastMove={lastMove} hintMove={hintMove} onSquare={handleSquare} />
           </Suspense>
         ) : (
         <div className="board" role="grid" aria-label="Tablero de ajedrez">
@@ -1777,6 +1826,10 @@ export default function App() {
             if (selected && selected.r === r && selected.c === c) className += ' selected';
             if (moveTo) className += capturedPiece(game, moveTo) ? ' capture' : ' legal';
             if (check && kingPos && kingPos.r === r && kingPos.c === c) className += ' in-check';
+            if (lastMove && lastMove.from.r === r && lastMove.from.c === c) className += ' last-from';
+            if (lastMove && lastMove.to.r === r && lastMove.to.c === c) className += ' last-to';
+            if (hintMove && hintMove.from.r === r && hintMove.from.c === c) className += ' hint-from';
+            if (hintMove && hintMove.to.r === r && hintMove.to.c === c) className += ' hint-to';
             return (
               <button
                 key={sqName(r, c)} type="button" className={className} aria-label={sqName(r, c)}
