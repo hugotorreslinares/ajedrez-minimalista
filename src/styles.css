@@ -332,6 +332,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* Desktop: sidebar contraída a riel de iconos */
 @media (min-width: 768px) {
   .app:not(.sb-open) .sidebar { width: 54px; flex-basis: 54px; padding: 12px 6px; overflow-x: hidden; }
+  /* Contraído: solo el botón de menú; el resto de opciones solo con el menú abierto */
+  .app:not(.sb-open) .sidebar > *:not(.menu-btn-desktop) { display: none; }
   .app:not(.sb-open) .sidebar .label,
   .app:not(.sb-open) .sidebar h1,
   .app:not(.sb-open) .side-status,
