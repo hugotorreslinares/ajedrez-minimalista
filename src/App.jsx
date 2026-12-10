@@ -354,6 +354,7 @@ export default function App() {
   const [savedGame, setSavedGame] = useState(loadSavedGame);
   const [archive, setArchive] = useState(loadArchive);
   const [showArchive, setShowArchive] = useState(false);
+  const [saveBoxOpen, setSaveBoxOpen] = useState(false);
   const [showStudies, setShowStudies] = useState(false);
   const [showGames, setShowGames] = useState(false);
   const [animations, setAnimations] = useState([]);
@@ -1986,12 +1987,16 @@ export default function App() {
 
         {mode === 'menu' && savedGame && ui.history.length === 0 ? (
           <div className="save-box">
-            <span>
-              Guardada ({new Date(savedGame.savedAt).toLocaleString('es')})
-              {' '}— {savedGame.mode === 'cpu' ? 'computadora' : savedGame.mode === 'online' ? 'online' : 'local'}.
-            </span>
-            <button type="button" onClick={continueSaved}>Continuar</button>
-            <button type="button" onClick={discardSaved}>Descartar</button>
+            <button type="button" className="save-toggle" aria-expanded={saveBoxOpen} onClick={() => setSaveBoxOpen((v) => !v)}>
+              <span>💾 Guardada ({new Date(savedGame.savedAt).toLocaleString('es')}) — {savedGame.mode === 'cpu' ? 'computadora' : savedGame.mode === 'online' ? 'online' : 'local'}</span>
+              <span>{saveBoxOpen ? '▾' : '▸'}</span>
+            </button>
+            {saveBoxOpen ? (
+              <div className="save-actions">
+                <button type="button" className="save-icon-btn save-continue" title="Continuar partida guardada" aria-label="Continuar partida guardada" onClick={continueSaved}>▶</button>
+                <button type="button" className="save-icon-btn" title="Descartar partida guardada" aria-label="Descartar partida guardada" onClick={discardSaved}>✕</button>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
