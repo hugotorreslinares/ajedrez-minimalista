@@ -41,7 +41,21 @@ button { font: inherit; }
   font-size: 17px;
   cursor: pointer;
 }
-.menu-btn-mobile { display: none; }
+.menu-btn-float {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  left: 10px;
+  top: calc(10px + env(safe-area-inset-top));
+  z-index: 90;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #111;
+  background: #111;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
 .sidebar h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
 .side-status { margin: 0; font-weight: 600; font-size: 14px; }
 .side-substatus { margin: 0; color: #555; font-size: 12px; }
@@ -219,7 +233,7 @@ button { font: inherit; }
   .diff-btn { padding: 9px 12px; }
   .row button, .row input { padding: 11px 10px; font-size: 16px; }
   .save-box button, .room-code-box button, .archive-head button { padding: 10px 12px; }
-  .menu-btn-mobile { width: 44px; height: 44px; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); }
+  .menu-btn-float { width: 44px; height: 44px; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); }
   .board-area { padding-top: calc(54px + env(safe-area-inset-top)); }
   .sidebar { padding-left: calc(12px + env(safe-area-inset-left)); }
   .side-backdrop {
@@ -331,7 +345,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* Desktop: sidebar contraída a riel de iconos */
 @media (min-width: 768px) {
-  .app:not(.sb-open) .sidebar { width: 54px; flex-basis: 54px; padding: 12px 6px; overflow-x: hidden; }
+  .sidebar { padding-top: 56px; }
+  .app:not(.sb-open) .sidebar { display: none; }
   /* Contraído: solo el botón de menú; el resto de opciones solo con el menú abierto */
   .app:not(.sb-open) .sidebar > *:not(.menu-btn-desktop) { display: none; }
   .app:not(.sb-open) .sidebar .label,
@@ -377,7 +392,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   }
   .app.sb-open .sidebar { transform: none; visibility: visible; transition: transform 0.18s ease, visibility 0s; }
   .menu-btn-desktop { display: none; }
-  .menu-btn-mobile {
+  .menu-btn-float {
     display: grid;
     place-items: center;
     position: fixed;
@@ -406,8 +421,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* Pantalla completa: solo el tablero */
 .app:fullscreen .sidebar,
 .app.focus-mode .sidebar,
-.app:fullscreen .menu-btn-mobile,
-.app.focus-mode .menu-btn-mobile,
+.app:fullscreen .menu-btn-float,
+.app.focus-mode .menu-btn-float,
 .app:fullscreen .history,
 .app.focus-mode .history,
 .app:fullscreen .board-footer,

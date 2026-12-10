@@ -1477,7 +1477,7 @@ export default function App() {
 
   return (
     <main ref={appRef} className={'app' + (sidebarOpen ? ' sb-open' : '') + (focusMode ? ' focus-mode' : '')}>
-      <button type="button" className="menu-btn-mobile" aria-label="Abrir o cerrar menú" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)}>☰</button>
+      <button type="button" className="menu-btn-float" aria-label="Abrir o cerrar menú" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)}>☰</button>
       {sidebarOpen ? (
         <button type="button" className="side-backdrop" aria-label="Cerrar menú" onClick={() => setSidebarOpen(false)} />
       ) : null}
@@ -1490,7 +1490,6 @@ export default function App() {
       ) : null}
 
       <aside className="sidebar">
-        <button type="button" className="menu-btn-desktop" aria-label="Contraer o expandir menú" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)}>☰</button>
         <h1>Ajedrez</h1>
         <p className="side-status" aria-live="polite">{statusText}</p>
         <div className="side-group vista-group">
