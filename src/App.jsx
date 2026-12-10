@@ -1693,18 +1693,16 @@ export default function App() {
   const rows = Array.from({ length: 8 }, (_, i) => (flipped ? 7 - i : i));
   const cols = rows;
   const difficultyButtons = (
-    <>
-      {['facil', 'normal', 'dificil'].map((level) => (
-        <button
-          key={level} type="button"
-          className={'diff-btn' + (difficulty === level ? ' active' : '')}
-          aria-pressed={difficulty === level}
-          onClick={() => setDifficulty(level)}
-        >
-          {level === 'facil' ? 'Fácil' : level === 'dificil' ? 'Difícil' : 'Normal'}
-        </button>
-      ))}
-    </>
+    <select
+      className="diff-select"
+      value={difficulty}
+      aria-label="Dificultad de la computadora"
+      onChange={(e) => setDifficulty(e.target.value)}
+    >
+      <option value="facil">Fácil</option>
+      <option value="normal">Normal</option>
+      <option value="dificil">Difícil</option>
+    </select>
   );
 
   const historyRows = [];
@@ -1717,6 +1715,13 @@ export default function App() {
   return (
     <main ref={appRef} className={'app' + (sidebarOpen ? ' sb-open' : '') + (focusMode ? ' focus-mode' : '')}>
       <button type="button" className="menu-btn-float" aria-label="Abrir o cerrar menú" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)}>☰</button>
+      <div className="view-cluster">
+        <div className="vista-seg" role="group" aria-label="Vista">
+          <button type="button" className={'diff-btn' + (!view3d ? ' active' : '')} aria-pressed={!view3d} onClick={() => toggleView(false)}>Minimalista</button>
+          <button type="button" className={'diff-btn' + (view3d ? ' active' : '')} aria-pressed={view3d} onClick={() => toggleView(true)}>3D</button>
+        </div>
+        <button type="button" className="sound-btn" aria-label={soundOn ? 'Desactivar sonido' : 'Activar sonido'} aria-pressed={soundOn} title={soundOn ? 'Sonido activado' : 'Sonido desactivado'} onClick={toggleSound}>{soundOn ? '🔊' : '🔇'}</button>
+      </div>
       {sidebarOpen ? (
         <button type="button" className="side-backdrop" aria-label="Cerrar menú" onClick={() => setSidebarOpen(false)} />
       ) : null}
@@ -2021,15 +2026,6 @@ export default function App() {
           </section>
         ) : null}
         <div className="side-utils">
-<div className="side-group vista-group">
-          <span className="label side-label">Vista</span>
-          <div className="diff-row">
-            <button type="button" className={'diff-btn' + (!view3d ? ' active' : '')} aria-pressed={!view3d} onClick={() => toggleView(false)}>Minimalista</button>
-            <button type="button" className={'diff-btn' + (view3d ? ' active' : '')} aria-pressed={view3d} onClick={() => toggleView(true)}>3D</button>
-          </div>
-        </div>
-
-        <button type="button" className="ghost-btn sound-toggle" aria-pressed={soundOn} onClick={toggleSound}><span className="ic">{soundOn ? '🔊' : '🔇'}</span><span className="label">{soundOn ? 'Sonido activado' : 'Sonido desactivado'}</span></button>
         {!isStandalone ? (
           <div className="side-section install-box">
             <button type="button" className="install-btn" onClick={installApp}><span className="ic">⬇</span><span className="label">Agregar a pantalla de inicio</span></button>

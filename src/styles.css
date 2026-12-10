@@ -522,3 +522,34 @@ button:disabled { opacity: 0.45; cursor: default; }
 .board3d-loading { display: grid; place-items: center; border: 1px solid #111; color: #555; }
 .app:fullscreen .board3d-wrap,
 .app.focus-mode .board3d-wrap { width: min(100vw, calc(100vh - 16px)); }
+
+.diff-select { font: inherit; font-size: 16px; padding: 7px 8px; border: 1px solid #111; background: #fff; color: #111; cursor: pointer; min-width: 0; width: 100%; }
+
+.view-cluster {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  z-index: 90;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.vista-seg { display: flex; }
+.vista-seg .diff-btn { padding: 7px 10px; }
+.sound-btn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #111;
+  background: #fff;
+  color: #111;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+.app:fullscreen .view-cluster,
+.app.focus-mode .view-cluster { display: none; }
+@media (max-width: 767px) {
+  .mobile-clocks { right: 196px; }
+}
