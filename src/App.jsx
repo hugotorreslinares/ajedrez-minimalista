@@ -1854,9 +1854,6 @@ export default function App() {
               <button type="button" onClick={goToMenu}><span className="ic">☰</span><span className="label">Menú principal</span></button>
             </nav>
             <p className="tab-hint">{studyDeviated ? 'Saliste de la línea: sigue explorando libremente o reinicia el estudio.' : 'Jugada ' + studyPly + '/' + currentStudy.moves.length + ' — también puedes mover libremente.'}</p>
-            {currentStudy.annotations && currentStudy.annotations[studyPly] ? (
-              <p className="study-text study-note"><strong>Jug {studyPly}:</strong> {currentStudy.annotations[studyPly]}</p>
-            ) : null}
             <div className="side-section study-info">
               <span className="side-label">Estudio</span>
               <h2 className="study-title">{currentStudy.title}</h2>
@@ -2097,6 +2094,17 @@ export default function App() {
           ))}
         </div>
         )}
+        {mode === 'study' ? (
+          <div className="playback-bar">
+            <button type="button" aria-label="Jugada anterior" disabled={ui.coords.length === 0} onClick={stepBack}>↩</button>
+            <button type="button" className="play-main" aria-label={playing ? 'Detener reproducción' : 'Reproducir línea'} onClick={togglePlay}>{playing ? '⏸' : '▶'}</button>
+            <button type="button" aria-label="Jugada siguiente" disabled={!nextStudyMove || studyDeviated} onClick={stepForward}>↪</button>
+            <span className="playback-label">{studyDeviated ? 'Fuera de la línea' : nextStudyMove ? notation(game, nextStudyMove) : studyPly >= currentStudy.moves.length ? 'Fin de la línea' : ''} · {studyPly}/{currentStudy.moves.length}</span>
+            {currentStudy.annotations && currentStudy.annotations[studyPly] ? (
+              <p className="playback-note"><strong>Jug {studyPly}:</strong> {currentStudy.annotations[studyPly]}</p>
+            ) : null}
+          </div>
+        ) : null}
         <ol className="history" aria-label="Movimientos">{historyRows}</ol>
         <p className="board-footer"><a href="https://hugoandres.me" target="_blank" rel="noopener noreferrer">hugoandres.me</a></p>
       </section>

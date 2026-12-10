@@ -365,6 +365,36 @@ button { font: inherit; }
 .study-meta { margin: 0; color: #555; font-size: 12px; }
 .study-text { margin: 0; font-size: 13px; color: #222; }
 .study-note { background: #f0f0ea; border: 1px solid #111; padding: 8px; }
+.playback-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: var(--board);
+}
+.playback-bar button {
+  width: 42px;
+  height: 38px;
+  border: 1px solid #111;
+  background: #fff;
+  color: #111;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+.playback-bar button.play-main { width: 54px; background: #111; color: #fff; }
+.playback-bar button:disabled { opacity: 0.4; cursor: default; }
+.playback-label { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.playback-note {
+  flex-basis: 100%;
+  margin: 0;
+  background: #f0f0ea;
+  border: 1px solid #111;
+  padding: 8px;
+  font-size: 13px;
+  text-align: left;
+}
 .study-ideas { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 button:disabled { opacity: 0.45; cursor: default; }
 
