@@ -213,6 +213,8 @@ function loadArchive() {
   } catch (e) { return []; }
 }
 
+const PIECE_NAMES = { p: 'Peón', n: 'Caballo (N)', b: 'Alfil (B)', r: 'Torre (R)', q: 'Dama (Q)', k: 'Rey (K)' };
+
 function analysisSummary(rows) {
   const count = (label) => rows.filter((r) => r.label === label).length;
   return 'Mejores: ' + (count('La mejor') + count('Exacta')) + ' · Buenas: ' + count('Buena') + ' · Imprecisiones: ' + count('Imprecisión') + ' · Errores: ' + count('Error') + ' · Graves: ' + count('Grave');
@@ -700,7 +702,8 @@ export default function App() {
     if (terminal || resignedBy) return;
     const res = analyzePosition(game);
     if (!res.bestMove) return;
-    setHintMove({ from: res.bestMove.from, to: res.bestMove.to, text: notation(game, res.bestMove) });
+    const hintPiece = game.board[res.bestMove.from.r][res.bestMove.from.c];
+    setHintMove({ from: res.bestMove.from, to: res.bestMove.to, text: notation(game, res.bestMove), piece: hintPiece ? { type: hintPiece.type, color: hintPiece.color } : null });
   }
 
   function dispatchMoveWithAnimation(move, gameSnapshot) {
@@ -1518,8 +1521,10 @@ export default function App() {
         const isBest = !!best && best.from.r === coord.from.r && best.from.c === coord.from.c && best.to.r === coord.to.r && best.to.c === coord.to.c;
         const loss = Math.max(0, cap(analyses[i].score) - cap(-analyses[i + 1].score));
         const label = isBest ? 'La mejor' : loss <= 20 ? 'Exacta' : loss <= 50 ? 'Buena' : loss <= 100 ? 'Imprecisión' : loss <= 250 ? 'Error' : 'Grave';
+        const movedPiece = positions[i].board[coord.from.r][coord.from.c];
         return {
           notation: histSnapshot[i] || '',
+          piece: movedPiece ? { type: movedPiece.type, color: movedPiece.color } : null,
           label,
           loss: Math.round(loss),
           bestNotation: isBest ? '' : best ? notation(positions[i], best) : '',
@@ -1844,7 +1849,7 @@ export default function App() {
             <nav className="side-nav" aria-label="Estudio">
               <button type="button" className="primary" onClick={togglePlay}><span className="ic">{playing ? '⏸' : '▶'}</span><span className="label">{playing ? 'Detener' : 'Reproducir línea'}</span></button>
               <button type="button" onClick={() => setPlaySpeedIdx((v) => (v + 1) % 3)}><span className="ic">⏱</span><span className="label">Velocidad: {playSpeedIdx === 0 ? 'Lenta' : playSpeedIdx === 2 ? 'Rápida' : 'Normal'}</span></button>
-              <button type="button" disabled={!nextStudyMove || studyDeviated} onClick={stepForward}><span className="ic">▶</span><span className="label">{studyDeviated ? 'Fuera de la línea' : nextStudyMove ? 'Siguiente: ' + notation(game, nextStudyMove) : studyPly >= currentStudy.moves.length ? 'Fin de la línea' : 'Fuera de la línea'}</span></button>
+              <button type="button" disabled={!nextStudyMove || studyDeviated} onClick={stepForward}><span className="ic">▶</span>{nextStudyMove ? <PieceIcon piece={game.board[nextStudyMove.from.r][nextStudyMove.from.c]} /> : null}<span className="label">{studyDeviated ? 'Fuera de la línea' : nextStudyMove ? 'Siguiente: ' + notation(game, nextStudyMove) : studyPly >= currentStudy.moves.length ? 'Fin de la línea' : 'Fuera de la línea'}</span></button>
               <button type="button" disabled={ui.coords.length === 0} onClick={stepBack}><span className="ic">↩</span><span className="label">Anterior</span></button>
               <button type="button" onClick={() => loadStudy(currentStudy)}><span className="ic">↺</span><span className="label">Reiniciar estudio</span></button>
               <button type="button" onClick={goToMenu}><span className="ic">☰</span><span className="label">Menú principal</span></button>
@@ -1877,7 +1882,7 @@ export default function App() {
             ) : null}
             <button type="button" onClick={handleReset}><span className="ic">↺</span><span className="label">{mode === 'online' && isOnline && !outcome ? (rematchSent ? 'Revancha pedida…' : 'Pedir revancha') : 'Nueva partida'}</span></button>
             <button type="button" onClick={() => setFlipped((f) => !f)}><span className="ic">⇕</span><span className="label">Girar tablero</span></button>
-            <button type="button" onClick={showHint}><span className="ic">💡</span><span className="label">{hintMove ? 'Sugerencia: ' + hintMove.text : 'Sugerencia'}</span></button>
+            <button type="button" onClick={showHint}><span className="ic">💡</span>{hintMove && hintMove.piece ? <PieceIcon piece={hintMove.piece} /> : null}<span className="label">{hintMove ? 'Sugerencia: ' + hintMove.text : 'Sugerencia'}</span></button>
             {mode === 'online' && isOnline && !resignedBy ? (
               confirmResign ? (
                 <div className="side-group">
@@ -1929,6 +1934,11 @@ export default function App() {
         {outcome ? (
           <div className="side-section analysis-box">
             <span className="side-label">Análisis</span>
+            <div className="piece-legend" aria-label="Leyenda de piezas">
+              {['p', 'n', 'b', 'r', 'q', 'k'].map((t) => (
+                <span key={t}><PieceIcon piece={{ type: t, color: 'w' }} />{PIECE_NAMES[t]}</span>
+              ))}
+            </div>
             {analysis && analysis.gameId === gameId ? (
               analysis.rows.length === 0 ? (
                 <p className="tab-hint">Sin jugadas para analizar.</p>
@@ -1942,6 +1952,7 @@ export default function App() {
                     {analysis.rows.map((row, i) => (
                       <li key={i}>
                         <button type="button" className={'analysis-row-btn' + (previewPly === i + 1 ? ' active' : '')} aria-pressed={previewPly === i + 1} onClick={() => jumpToPly(i + 1)}>
+                          {row.piece ? <PieceIcon piece={row.piece} /> : null}
                           <span>{i + 1}. {row.notation}</span>
                           <span className={'analysis-label ' + row.label.toLowerCase().replace(/á/g, 'a').replace(/ó/g, 'o').replace(/ /g, '-')}>{row.label}{row.loss ? ' −' + row.loss : ''}</span>
                           {row.bestNotation ? <span className="analysis-best">mejor: {row.bestNotation}</span> : null}

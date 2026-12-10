@@ -336,6 +336,10 @@ button { font: inherit; }
 .analysis-label.error { color: #b06000; }
 .analysis-label.grave { color: #b00020; }
 .analysis-best { color: #555; font-size: 12px; }
+.analysis-row-btn svg { width: 16px; height: 16px; }
+.piece-legend { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; color: #333; }
+.piece-legend svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 2px; }
+.side-nav > button svg { width: 16px; height: 16px; }
 .analysis-row-btn {
   display: flex;
   flex-wrap: wrap;
