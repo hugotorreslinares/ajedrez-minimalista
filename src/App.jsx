@@ -474,6 +474,21 @@ export default function App() {
     const last = ui.coords[ui.coords.length - 1];
     return last ? { from: last.from, to: last.to } : null;
   }, [ui.coords]);
+  const [previewPly, setPreviewPly] = useState(null);
+  const displayGame = (previewPly != null && analysis && analysis.positions && analysis.positions[previewPly]) ? analysis.positions[previewPly] : game;
+  const displayLastMove = useMemo(() => {
+    if (previewPly == null) return lastMove;
+    return previewPly > 0 ? { from: ui.coords[previewPly - 1].from, to: ui.coords[previewPly - 1].to } : null;
+  }, [previewPly, ui.coords, lastMove]);
+  const effectiveSelectedMoves = previewPly != null ? [] : selectedMoves;
+  const displayCheck = previewPly != null ? inCheck(displayGame.board, displayGame.turn) : check;
+  const displayKingPos = previewPly != null ? findKing(displayGame.board, displayGame.turn) : kingPos;
+  const liveEval = useMemo(() => (mode === 'menu' ? null : analyzePosition(displayGame)), [displayGame, mode]);
+  const evalScoreWhite = liveEval ? (displayGame.turn === 'w' ? liveEval.score : -liveEval.score) : 0;
+  const evalPct = !liveEval ? 50 : Math.abs(evalScoreWhite) >= 99000 ? (evalScoreWhite > 0 ? 100 : 0) : Math.round(50 + 50 * (2 / (1 + Math.exp(-0.00368 * evalScoreWhite)) - 1));
+  const evalText = !liveEval ? '' : Math.abs(evalScoreWhite) >= 99000
+    ? ((evalScoreWhite > 0 ? '#' : '-#') + Math.max(1, Math.ceil((100000 - Math.abs(evalScoreWhite)) / 2)))
+    : ((evalScoreWhite > 0 ? '+' : '') + (evalScoreWhite / 100).toFixed(1));
   const openingName = useMemo(() => {
     if (mode === 'menu' || mode === 'study' || ui.coords.length < 2) return '';
     // Prefijo coincidente más largo con alguna línea de estudio: nombra la
@@ -521,12 +536,6 @@ export default function App() {
   else if (drawAgreement) outcome = { winner: null };
   else if (terminal) outcome = { winner: isDeadDraw ? null : check ? (game.turn === 'w' ? 'b' : 'w') : null };
   const outcomePerspective = mode === 'cpu' ? myColor : mode === 'online' ? myColor : null;
-  const liveEval = useMemo(() => (mode === 'menu' ? null : analyzePosition(game)), [game, mode]);
-  const evalScoreWhite = liveEval ? (game.turn === 'w' ? liveEval.score : -liveEval.score) : 0;
-  const evalPct = !liveEval ? 50 : Math.abs(evalScoreWhite) >= 99000 ? (evalScoreWhite > 0 ? 100 : 0) : Math.round(50 + 50 * (2 / (1 + Math.exp(-0.00368 * evalScoreWhite)) - 1));
-  const evalText = !liveEval ? '' : Math.abs(evalScoreWhite) >= 99000
-    ? ((evalScoreWhite > 0 ? '#' : '-#') + Math.max(1, Math.ceil((100000 - Math.abs(evalScoreWhite)) / 2)))
-    : ((evalScoreWhite > 0 ? '+' : '') + (evalScoreWhite / 100).toFixed(1));
   const outcomeKind = !outcome ? null : outcome.winner === null ? 'draw' : !outcomePerspective ? (outcome.winner === 'w' ? 'white' : 'black') : outcome.winner === outcomePerspective ? 'win' : 'loss';
   const outcomeTitle = outcomeKind === 'win' ? '¡Victoria!' : outcomeKind === 'loss' ? 'Derrota' : outcomeKind === 'draw' ? 'Empate' : outcomeKind === 'white' ? '¡Ganan las blancas!' : outcomeKind === 'black' ? '¡Ganan las negras!' : '';
   const outcomeSub = !outcome ? '' : mode === 'online' ? (whiteName + ' vs ' + blackName + ' · ' + ui.history.length + ' jugadas') : mode === 'cpu' ? ('Contra la computadora · ' + difficultyLabel + ' · ' + ui.history.length + ' jugadas') : (ui.history.length + ' jugadas');
@@ -579,6 +588,7 @@ export default function App() {
   }
 
   function resetBoard() {
+    setPreviewPly(null);
     setPuzzleSolved(false);
     setHintMove(null);
     setPlaying(false);
@@ -1421,6 +1431,7 @@ export default function App() {
   }
 
   function handleSquare(r, c) {
+    if (previewPly != null) return;
     if (terminal || resignedBy || drawAgreement) return;
     if (mode === 'online' && !isOnline) return; // esperando conexión: aún no se mueve
     if (isOnline) {
@@ -1514,7 +1525,7 @@ export default function App() {
           bestNotation: isBest ? '' : best ? notation(positions[i], best) : '',
         };
       });
-      setAnalysis({ gameId, rows });
+      setAnalysis({ gameId, rows, positions });
       setAnalysing(false);
       setAnalysisProgress('');
     })();
@@ -1584,6 +1595,57 @@ export default function App() {
     setAnimations([]);
     setSelected(null);
     dispatch({ type: 'REBUILD', coords: ui.coords.slice(0, ui.coords.length - 1) });
+  }
+
+  function animatePreviewTransition(oldGame, newGame) {
+    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const keyOf = (p) => (p ? p.color + p.type : '');
+    const used = new Set();
+    const entries = [];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const np = newGame.board[r][c];
+        const op = oldGame.board[r][c];
+        if (!np || keyOf(np) === keyOf(op)) continue;
+        const candidates = [];
+        for (let or2 = 0; or2 < 8; or2++) {
+          for (let oc = 0; oc < 8; oc++) {
+            const cand = oldGame.board[or2][oc];
+            if (!cand || keyOf(cand) !== keyOf(np)) continue;
+            if (keyOf(newGame.board[or2][oc]) === keyOf(cand)) continue;
+            if (used.has(or2 + ',' + oc)) continue;
+            candidates.push({ or: or2, oc, dist: Math.abs(or2 - r) + Math.abs(oc - c) });
+          }
+        }
+        if (!candidates.length) continue;
+        candidates.sort((a, b) => a.dist - b.dist);
+        const origin = candidates[0];
+        used.add(origin.or + ',' + origin.oc);
+        animIdRef.current += 1;
+        entries.push({
+          key: 'p' + animIdRef.current,
+          piece: { type: np.type, color: np.color },
+          from: { r: origin.or, c: origin.oc },
+          to: { r, c },
+          captured: op && keyOf(op) !== keyOf(np) ? { piece: { type: op.type, color: op.color }, at: { r, c } } : null,
+        });
+      }
+    }
+    if (entries.length) setAnimations((prev) => [...prev, ...entries]);
+  }
+
+  function jumpToPly(ply) {
+    if (!analysis || !analysis.positions || !analysis.positions[ply]) return;
+    animatePreviewTransition(displayGame, analysis.positions[ply]);
+    setPreviewPly(ply);
+    setSelected(null);
+  }
+
+  function exitPreview() {
+    if (previewPly == null) return;
+    animatePreviewTransition(displayGame, game);
+    setPreviewPly(null);
+    setSelected(null);
   }
 
   function handleReset() {
@@ -1873,12 +1935,17 @@ export default function App() {
               ) : (
                 <>
                   <p className="analysis-summary">{analysisSummary(analysis.rows)}</p>
+                  {previewPly != null ? (
+                    <button type="button" className="ghost-btn" onClick={exitPreview}>Volver a la posición final ({previewPly}/{analysis.rows.length})</button>
+                  ) : null}
                   <ol className="analysis-list">
                     {analysis.rows.map((row, i) => (
                       <li key={i}>
-                        <span>{i + 1}. {row.notation}</span>
-                        <span className={'analysis-label ' + row.label.toLowerCase().replace(/á/g, 'a').replace(/ó/g, 'o').replace(/ /g, '-')}>{row.label}{row.loss ? ' −' + row.loss : ''}</span>
-                        {row.bestNotation ? <span className="analysis-best">mejor: {row.bestNotation}</span> : null}
+                        <button type="button" className={'analysis-row-btn' + (previewPly === i + 1 ? ' active' : '')} aria-pressed={previewPly === i + 1} onClick={() => jumpToPly(i + 1)}>
+                          <span>{i + 1}. {row.notation}</span>
+                          <span className={'analysis-label ' + row.label.toLowerCase().replace(/á/g, 'a').replace(/ó/g, 'o').replace(/ /g, '-')}>{row.label}{row.loss ? ' −' + row.loss : ''}</span>
+                          {row.bestNotation ? <span className="analysis-best">mejor: {row.bestNotation}</span> : null}
+                        </button>
                       </li>
                     ))}
                   </ol>
@@ -1968,19 +2035,19 @@ export default function App() {
       <section className="board-area">
         {view3d ? (
           <Suspense fallback={<div className="board3d-wrap board3d-loading">Cargando 3D…</div>}>
-            <Board3D game={game} flipped={flipped} selected={selected} legalMoves={selectedMoves} checkSquare={check && kingPos ? kingPos : null} showCoords={mode === 'study'} lastMove={lastMove} hintMove={hintMove} onSquare={handleSquare} />
+            <Board3D game={displayGame} flipped={flipped} selected={previewPly != null ? null : selected} legalMoves={effectiveSelectedMoves} checkSquare={displayCheck && displayKingPos ? displayKingPos : null} showCoords={mode === 'study'} lastMove={displayLastMove} hintMove={hintMove} onSquare={handleSquare} />
           </Suspense>
         ) : (
         <div className="board" role="grid" aria-label="Tablero de ajedrez">
           {rows.map((r) => cols.map((c) => {
-            const piece = game.board[r][c];
-            const moveTo = selectedMoves.find((m) => m.to.r === r && m.to.c === c);
+            const piece = displayGame.board[r][c];
+            const moveTo = effectiveSelectedMoves.find((m) => m.to.r === r && m.to.c === c);
             let className = 'square ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
             if (selected && selected.r === r && selected.c === c) className += ' selected';
-            if (moveTo) className += capturedPiece(game, moveTo) ? ' capture' : ' legal';
-            if (check && kingPos && kingPos.r === r && kingPos.c === c) className += ' in-check';
-            if (lastMove && lastMove.from.r === r && lastMove.from.c === c) className += ' last-from';
-            if (lastMove && lastMove.to.r === r && lastMove.to.c === c) className += ' last-to';
+            if (moveTo) className += capturedPiece(displayGame, moveTo) ? ' capture' : ' legal';
+            if (displayCheck && displayKingPos && displayKingPos.r === r && displayKingPos.c === c) className += ' in-check';
+            if (displayLastMove && displayLastMove.from.r === r && displayLastMove.from.c === c) className += ' last-from';
+            if (displayLastMove && displayLastMove.to.r === r && displayLastMove.to.c === c) className += ' last-to';
             if (hintMove && hintMove.from.r === r && hintMove.from.c === c) className += ' hint-from';
             if (hintMove && hintMove.to.r === r && hintMove.to.c === c) className += ' hint-to';
             return (
