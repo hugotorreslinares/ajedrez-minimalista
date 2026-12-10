@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { initialState, legalMoves, allLegalMoves, applyMove, inCheck, evaluate, findBestMove, analyzePosition, positionKey } from '../src/engine.js';
+import { initialState, legalMoves, allLegalMoves, applyMove, inCheck, evaluate, findBestMove, analyzePosition, positionKey, insufficientMaterial } from '../src/engine.js';
 import { STUDIES } from '../src/studies.js';
 
 function sq(s) { return { r: 8 - Number(s[1]), c: 'abcdefgh'.indexOf(s[0]) }; }
@@ -89,5 +89,33 @@ for (const study of STUDIES) {
     sg = applyMove(sg, mv);
   }
 }
+
+// Regla de los 50 movimientos: el reloj de medias jugadas avanza sin peones ni capturas y se reinicia con ambos
+s = initialState();
+assert.strictEqual(s.halfmove, 0);
+s = play(s, 'g1', 'f3');
+assert.strictEqual(s.halfmove, 1, 'knight move increments halfmove clock');
+s = play(s, 'g8', 'f6');
+assert.strictEqual(s.halfmove, 2);
+s = play(s, 'e2', 'e4');
+assert.strictEqual(s.halfmove, 0, 'pawn move resets halfmove clock');
+s = play(s, 'd7', 'd5');
+s = play(s, 'e4', 'd5');
+assert.strictEqual(s.halfmove, 0, 'capture resets halfmove clock');
+
+// Material insuficiente
+function bareState(pieces) {
+  const board = Array.from({ length: 8 }, () => Array(8).fill(null));
+  board[7][4] = { type: 'k', color: 'w' };
+  board[0][4] = { type: 'k', color: 'b' };
+  for (const [type, color, squareText] of pieces) board[sq(squareText).r][sq(squareText).c] = { type, color };
+  return { board, turn: 'w', castling: { wK: false, wQ: false, bK: false, bQ: false }, enPassant: null, halfmove: 0 };
+}
+assert.strictEqual(insufficientMaterial(bareState([]).board), true, 'bare kings draw');
+assert.strictEqual(insufficientMaterial(bareState([['b', 'w', 'c1']]).board), true, 'K+B vs K draw');
+assert.strictEqual(insufficientMaterial(bareState([['n', 'b', 'g8']]).board), true, 'K vs K+N draw');
+assert.strictEqual(insufficientMaterial(bareState([['b', 'w', 'c1'], ['b', 'b', 'f8']]).board), true, 'same-colour bishops draw');
+assert.strictEqual(insufficientMaterial(bareState([['b', 'w', 'c1'], ['b', 'b', 'c8']]).board), false, 'opposite-colour bishops can mate');
+assert.strictEqual(insufficientMaterial(bareState([['p', 'w', 'e2']]).board), false, 'pawn can mate');
 
 console.log('ok: 20 opening moves, fools mate, en passant, castling, cpu mate-in-1, promotion');

@@ -1,6 +1,6 @@
 # Ajedrez minimalista (React)
 
-Ajedrez en React + Vite, sin frameworks de estilos. Motor de reglas propio en src/engine.js (movimientos legales, jaque/mate/ahogado, triple repetición, enroque, captura al paso, coronación a dama).
+Ajedrez en React + Vite, sin frameworks de estilos. Motor de reglas propio en src/engine.js (movimientos legales, jaque/mate/ahogado, triple repetición, regla de los 50 movimientos, material insuficiente, enroque, captura al paso, coronación a dama).
 
 ## Desarrollo
 
@@ -36,7 +36,7 @@ Para usar el relay desde GitHub Pages:
 1. Cada jugador escribe su nombre en la pestaña Online (se guarda en su navegador y se pide solo la primera vez).
 2. Jugador 1 pulsa «Crear partida»: se genera un enlace de invitación con el código en la URL (?code=XXXXXX) y puede copiarlo con un botón.
 3. Jugador 2 abre ese enlace en otra parte del mundo: si aún no tiene nombre guardado se lo pide una vez («¿Cómo te llamas?» → «Entrar a la partida») y entra automáticamente, sin teclear el código. Los nombres se intercambian al conectar y se muestran junto a los relojes («blancas vs negras»).
-4. Jugador 1 es blancas; jugador 2, negras (su tablero se gira solo). Cada jugada se sincroniza en tiempo real y «Nueva partida» reinicia para ambos. El botón «Terminar partida» (con confirmación) rinde al jugador que lo pulsa: gana su rival, el resultado queda en el archivo identificado por los nombres de ambos, la URL pierde el código de la sala y ambos vuelven al menú principal, libres para crear otra partida o usar otro modo.
+4. Jugador 1 es blancas; jugador 2, negras (su tablero se gira solo). Cada jugada se sincroniza en tiempo real y «Nueva partida» reinicia para ambos. El botón «Terminar partida» (con confirmación) rinde al jugador que lo pulsa: gana su rival, el resultado queda en el archivo identificado por los nombres de ambos, la URL pierde el código de la sala y ambos vuelven al menú principal, libres para crear otra partida o usar otro modo. «Ofrecer tablas» propone un empate que el rival acepta o rechaza desde el sidebar, y «Pedir revancha» solo reinicia cuando el rival acepta (sin consentimiento no se resetea al rival).
 
 ## GitHub Pages
 
@@ -92,7 +92,7 @@ El <head> de index.html incluye título y descripción optimizados, canonical, r
 
 ## Estudio
 
-Pestaña Estudio en el menú: cinco líneas maestras (Apertura Italiana, Siciliana Najdorf, Defensa Francesa, Gambito Evans y Gambito de Dama Aceptado) en src/studies.js, cada una con autor/origen, explicación, ideas clave y una curiosidad. Se reproducen jugada a jugada desde el sidebar (siguiente/anterior/reiniciar) y desde cualquier posición puedes seguir explorando libremente. El test del motor valida que todas las líneas sean legales.
+Pestaña Estudio en el menú: cinco líneas maestras (Apertura Italiana, Siciliana Najdorf, Defensa Francesa, Gambito Evans y Gambito de Dama Aceptado) en src/studies.js, cada una con autor/origen, explicación, ideas clave y una curiosidad. Se reproducen jugada a jugada desde el sidebar (siguiente/anterior/reiniciar) y desde cualquier posición puedes seguir explorando libremente. El test del motor valida que todas las líneas sean legales. La pestaña incluye además el Puzzle diario (mate en 1 generado deterministicamente por fecha en src/puzzles.js, con feedback si juegas otra jugada) y la reproducción automática con botón play/pausa y velocidades.
 
 ## Guardar y continuar después
 

@@ -389,7 +389,7 @@ wss.on('connection', (ws) => {
         room.moves.push(msg.data.move);
         room.updatedAt = Date.now();
         scheduleSave();
-      } else if (msg.data && msg.data.type === 'resign') {
+      } else if (msg.data && ['resign', 'draw-accept', 'rematch-accept'].includes(msg.data.type)) {
         room.moves = [];
         room.updatedAt = Date.now();
         scheduleSave();

@@ -3,9 +3,10 @@ import React, { Suspense, useEffect, useMemo, useReducer, useRef, useState } fro
 const Board3D = React.lazy(() => import('./Board3D.jsx'));
 import {
   GLYPH, initialState, legalMoves, allLegalMoves, applyMove,
-  inCheck, notation, capturedPiece, sqName, findKing, findBestMove, analyzePosition, positionKey,
+  inCheck, notation, capturedPiece, sqName, findKing, findBestMove, analyzePosition, positionKey, insufficientMaterial,
 } from './engine.js';
 import { STUDIES } from './studies.js';
+import { dailyPuzzle } from './puzzles.js';
 
 // Piezas SVG con relleno explícito: blancas rellenas de blanco con borde negro.
 const PieceIcon = React.memo(function PieceIcon({ piece }) {
@@ -233,6 +234,7 @@ function recordModeLabel(rec) {
   if (rec.mode === 'cpu') return 'CPU ' + (rec.difficulty === 'facil' ? 'Fácil' : rec.difficulty === 'dificil' ? 'Difícil' : 'Normal');
   if (rec.mode === 'online') return 'Online';
   if (rec.mode === 'study') return 'Estudio';
+  if (rec.mode === 'puzzle') return 'Puzzle diario';
   return 'Local · 2 jugadores';
 }
 const PLAYER_KEY = 'ajedrez-player-id-v1';
@@ -354,6 +356,9 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
   const [cpuColor, setCpuColor] = useState('w');
   const [studyId, setStudyId] = useState(STUDIES[0].id);
+  const [puzzle, setPuzzle] = useState(null);
+  const [puzzleSolved, setPuzzleSolved] = useState(false);
+  const [puzzleWrong, setPuzzleWrong] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [playSpeedIdx, setPlaySpeedIdx] = useState(1); // 0 lenta, 1 normal, 2 rápida
   const [soundOn, setSoundOn] = useState(() => {
@@ -414,6 +419,11 @@ export default function App() {
   const [sharePreview, setSharePreview] = useState('');
   const [resignedBy, setResignedBy] = useState(null);
   const [confirmResign, setConfirmResign] = useState(false);
+  const [drawOfferSent, setDrawOfferSent] = useState(false);
+  const [drawOfferReceived, setDrawOfferReceived] = useState(false);
+  const [drawAgreement, setDrawAgreement] = useState(false);
+  const [rematchSent, setRematchSent] = useState(false);
+  const [rematchReceived, setRematchReceived] = useState(false);
   const [gameId, setGameId] = useState(newGameId);
   const peerRef = useRef(null);
   const playerIdRef = useRef(getPlayerId());
@@ -440,7 +450,10 @@ export default function App() {
   }), [game]);
   const repetitionCount = (ui.counts && ui.counts[positionKey(game)]) || 1;
   const isRepetitionDraw = repetitionCount >= 3;
-  const terminal = terminalInfo.terminal || isRepetitionDraw;
+  const isFiftyMoveDraw = (game.halfmove || 0) >= 100;
+  const isInsufficientDraw = insufficientMaterial(game.board);
+  const isDeadDraw = isFiftyMoveDraw || isInsufficientDraw;
+  const terminal = terminalInfo.terminal || isRepetitionDraw || isDeadDraw;
   const check = terminalInfo.check;
   const kingPos = terminalInfo.kingPos;
 
@@ -448,7 +461,9 @@ export default function App() {
   if (resignedBy) {
     const winner = resignedBy === 'w' ? 'b' : 'w';
     statusText = 'Partida terminada · Ganan ' + (winner === 'w' ? 'blancas' : 'negras') + (mode === 'online' ? (resignedBy === myColor ? ' · Te has rendido' : ' · Tu rival se ha rendido') : '');
-  } else if (isRepetitionDraw) statusText = 'Tablas por repetición';
+  } else if (drawAgreement) statusText = 'Tablas de acuerdo mutuo';
+  else if (isDeadDraw) statusText = isFiftyMoveDraw ? 'Tablas por la regla de los 50 movimientos' : 'Tablas por material insuficiente';
+  else if (isRepetitionDraw) statusText = 'Tablas por repetición';
   else if (terminal && check) statusText = 'Jaque mate. Gana: ' + (game.turn === 'w' ? 'negras' : 'blancas');
   else if (terminal) statusText = 'Tablas por ahogado';
   else statusText = 'Turno: ' + (game.turn === 'w' ? 'blancas' : 'negras') + (check ? ' (jaque)' : '');
@@ -503,7 +518,8 @@ export default function App() {
   });
   let outcome = null;
   if (resignedBy) outcome = { winner: resignedBy === 'w' ? 'b' : 'w' };
-  else if (terminal) outcome = { winner: check ? (game.turn === 'w' ? 'b' : 'w') : null };
+  else if (drawAgreement) outcome = { winner: null };
+  else if (terminal) outcome = { winner: isDeadDraw ? null : check ? (game.turn === 'w' ? 'b' : 'w') : null };
   const outcomePerspective = mode === 'cpu' ? myColor : mode === 'online' ? myColor : null;
   const liveEval = useMemo(() => (mode === 'menu' ? null : analyzePosition(game)), [game, mode]);
   const evalScoreWhite = liveEval ? (game.turn === 'w' ? liveEval.score : -liveEval.score) : 0;
@@ -563,6 +579,7 @@ export default function App() {
   }
 
   function resetBoard() {
+    setPuzzleSolved(false);
     setHintMove(null);
     setPlaying(false);
     analysisRunRef.current += 1;
@@ -572,6 +589,11 @@ export default function App() {
     setOpponentName('');
     setResignedBy(null);
     setConfirmResign(false);
+    setDrawOfferSent(false);
+    setDrawOfferReceived(false);
+    setDrawAgreement(false);
+    setRematchSent(false);
+    setRematchReceived(false);
     setClocks({ w: 0, b: 0 });
     const id = newGameId();
     setGameId(id);
@@ -588,9 +610,9 @@ export default function App() {
 
   // Al terminar una partida (mate o tablas), archivarla una sola vez.
   useEffect(() => {
-    if ((!terminal && !resignedBy) || archivedRef.current === gameId) return;
-    const result = resignedBy ? (resignedBy === 'w' ? 'b' : 'w') : check ? (game.turn === 'w' ? 'b' : 'w') : 'draw';
-    const signature = result + '|' + ui.history.join(' ') + '|' + (resignedBy ? 'resign:' + resignedBy : 'mate') + '|' + (mode === 'online' ? whiteName + ' vs ' + blackName : '') + '|' + new Date().toISOString().slice(0, 10);
+    if ((!terminal && !resignedBy && !drawAgreement) || archivedRef.current === gameId) return;
+    const result = resignedBy ? (resignedBy === 'w' ? 'b' : 'w') : (drawAgreement || isDeadDraw) ? 'draw' : check ? (game.turn === 'w' ? 'b' : 'w') : 'draw';
+    const signature = result + '|' + ui.history.join(' ') + '|' + (resignedBy ? 'resign:' + resignedBy : drawAgreement ? 'agree' : isDeadDraw ? 'dead' : 'mate') + '|' + (mode === 'online' ? whiteName + ' vs ' + blackName : '') + '|' + new Date().toISOString().slice(0, 10);
     archivedRef.current = gameId;
     if (archive.some((r) => r.signature === signature)) return;
     const record = {
@@ -598,7 +620,7 @@ export default function App() {
       signature,
       endedAt: new Date().toISOString(),
       startedAt: new Date(startedAtRef.current).toISOString(),
-      mode: mode === 'cpu' ? 'cpu' : mode === 'study' ? 'study' : isOnline ? 'online' : 'local',
+      mode: mode === 'cpu' ? 'cpu' : mode === 'study' ? 'study' : mode === 'puzzle' ? 'puzzle' : isOnline ? 'online' : 'local',
       myColor: mode === 'cpu' ? myColor : isOnline ? myColor : null,
       difficulty: mode === 'cpu' ? difficulty : null,
       result,
@@ -610,14 +632,15 @@ export default function App() {
     };
     setArchive((prev) => (prev.some((r) => r.id === gameId || r.signature === signature) ? prev : [...prev, record]));
     uploadGameRecord(record);
-  }, [terminal, check, game, ui, gameId, mode, isOnline, myColor, difficulty, archive, resignedBy, whiteName, blackName, playerName]);
+  }, [terminal, check, game, ui, gameId, mode, isOnline, myColor, difficulty, archive, resignedBy, whiteName, blackName, playerName, drawAgreement, isDeadDraw]);
 
-  // Tras archivar la renuncia, salir de la sala: URL sin código y al menú,
-  // para poder crear otra partida o usar otro modo sin quedar ligado a esta.
+  // Tras archivar el fin de la partida (renuncia o tablas acordadas), salir
+  // de la sala: URL sin código y al menú, para poder crear otra partida o
+  // usar otro modo sin quedar ligado a esta.
   useEffect(() => {
-    if (!resignedBy || mode !== 'online' || archivedRef.current !== gameId) return;
+    if ((!resignedBy && !drawAgreement) || mode !== 'online' || archivedRef.current !== gameId) return;
     goToMenu();
-  }, [resignedBy, mode, gameId]);
+  }, [resignedBy, drawAgreement, mode, gameId]);
 
   function deleteRecord(id) {
     setArchive((prev) => prev.filter((r) => r.id !== id));
@@ -657,6 +680,7 @@ export default function App() {
       else if (kind === 'win') { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'sine', 0.12, i * 0.11)); }
       else if (kind === 'lose') { [392, 330, 262].forEach((f, i) => tone(f, 0.2, 'sine', 0.12, i * 0.13)); }
       else if (kind === 'draw') { tone(440, 0.2, 'sine', 0.12); tone(440, 0.25, 'sine', 0.1, 0.15); }
+      else if (kind === 'wrong') tone(160, 0.15, 'square', 0.12);
       else tone(440, 0.07, 'sine', 0.08);
       if (navigator.vibrate) navigator.vibrate(kind === 'capture' ? [25] : kind === 'check' ? [15, 40, 15] : 10);
     } catch (e) { /* sin audio */ }
@@ -711,6 +735,11 @@ export default function App() {
     if (mode === 'study') setPlaying(false);
     const coords = { from: { r: move.from.r, c: move.from.c }, to: { r: move.to.r, c: move.to.c } };
     dispatchMoveWithAnimation(move, game);
+    if (mode === 'puzzle' && puzzle && move.from.r === puzzle.solution.from.r && move.from.c === puzzle.solution.from.c && move.to.r === puzzle.solution.to.r && move.to.c === puzzle.solution.to.c) {
+      setPuzzleSolved(true);
+      playMoveSound('win');
+      setOnlineStatus('¡Mate! Puzzle diario resuelto.');
+    }
     setSelected(null);
     if (onlineRef.current) sendData({ type: 'move', move: coords });
   }
@@ -747,6 +776,25 @@ export default function App() {
       dispatch({ type: 'REBUILD', coords: data.moves });
       setSelected(null);
       setOnlineStatus('Partida sincronizada.');
+    } else if (data.type === 'draw-offer') {
+      setDrawOfferReceived(true);
+      setOnlineStatus('Tu rival te ofrece tablas.');
+    } else if (data.type === 'draw-accept') {
+      setDrawOfferSent(false);
+      setDrawAgreement(true);
+      setOnlineStatus('Tablas aceptadas.');
+    } else if (data.type === 'draw-decline') {
+      setDrawOfferSent(false);
+      setOnlineStatus('Tu rival rechazó las tablas.');
+    } else if (data.type === 'rematch-offer') {
+      setRematchReceived(true);
+      setOnlineStatus('Tu rival quiere revancha.');
+    } else if (data.type === 'rematch-accept') {
+      resetBoard();
+      setOnlineStatus('Revancha aceptada. ¡A jugar!');
+    } else if (data.type === 'rematch-decline') {
+      setRematchSent(false);
+      setOnlineStatus('Tu rival no quiere revancha.');
     } else if (data.type === 'resign') {
       const loser = myColorRef.current === 'w' ? 'b' : 'w';
       setResignedBy(loser);
@@ -1182,7 +1230,7 @@ export default function App() {
 
   // Reloj de la partida: corre para el jugador en turno, sin contar antes de la primera jugada ni al terminar.
   useEffect(() => {
-    if (mode === 'menu' || mode === 'study' || terminal || resignedBy || ui.history.length === 0 || (mode === 'online' && !isOnline)) return;
+    if (mode === 'menu' || mode === 'study' || mode === 'puzzle' || terminal || resignedBy || drawAgreement || ui.history.length === 0 || (mode === 'online' && !isOnline)) return;
     const turn = game.turn;
     const timer = setInterval(() => {
       setClocks((prev) => ({ w: prev.w, b: prev.b, [turn]: prev[turn] + 1 }));
@@ -1330,6 +1378,39 @@ export default function App() {
     // Solo al terminar una partida nueva: outcome cambia en cada render.
   }, [gameId, resignedBy, terminal, check]);
 
+  function offerDraw() {
+    if (mode !== 'online' || !isOnline || drawOfferSent || drawAgreement || resignedBy || terminal) return;
+    setDrawOfferSent(true);
+    sendData({ type: 'draw-offer' });
+    setOnlineStatus('Ofreciste tablas a tu rival.');
+  }
+
+  function acceptDraw() {
+    setDrawOfferReceived(false);
+    setDrawAgreement(true);
+    sendData({ type: 'draw-accept' });
+    setOnlineStatus('Tablas aceptadas.');
+  }
+
+  function declineDraw() {
+    setDrawOfferReceived(false);
+    sendData({ type: 'draw-decline' });
+    setOnlineStatus('Rechazaste las tablas de tu rival.');
+  }
+
+  function acceptRematch() {
+    setRematchReceived(false);
+    sendData({ type: 'rematch-accept' });
+    resetBoard();
+    setOnlineStatus('Revancha aceptada. ¡A jugar!');
+  }
+
+  function declineRematch() {
+    setRematchReceived(false);
+    sendData({ type: 'rematch-decline' });
+    setOnlineStatus('Rechazaste la revancha.');
+  }
+
   function resignGame() {
     if (!myColor || resignedBy) return;
     setResignedBy(myColor);
@@ -1340,7 +1421,7 @@ export default function App() {
   }
 
   function handleSquare(r, c) {
-    if (terminal || resignedBy) return;
+    if (terminal || resignedBy || drawAgreement) return;
     if (mode === 'online' && !isOnline) return; // esperando conexión: aún no se mueve
     if (isOnline) {
       const wsOpen = wsRef.current && wsRef.current.readyState === 1;
@@ -1348,6 +1429,19 @@ export default function App() {
       if (game.turn !== myColor) return;
     }
     if (mode === 'cpu' && game.turn !== myColor) return;
+    if (mode === 'puzzle' && puzzle) {
+      if (game.turn !== puzzle.turn) return;
+      const candidate = selectedMoves.find((m) => m.to.r === r && m.to.c === c);
+      if (candidate) {
+        const isSolution = candidate.from.r === puzzle.solution.from.r && candidate.from.c === puzzle.solution.from.c && candidate.to.r === puzzle.solution.to.r && candidate.to.c === puzzle.solution.to.c;
+        if (!isSolution) {
+          setPuzzleWrong(true);
+          setOnlineStatus('Esa no es el mate. Inténtalo de nuevo.');
+          playMoveSound('wrong');
+          return;
+        }
+      }
+    }
     const move = selectedMoves.find((m) => m.to.r === r && m.to.c === c);
     if (move) { doMove(move); return; }
     const piece = game.board[r][c];
@@ -1426,6 +1520,29 @@ export default function App() {
     })();
   }
 
+  async function loadPuzzle() {
+    const dateStr = new Date().toISOString().slice(0, 10);
+    setOnlineStatus('Generando puzzle de hoy…');
+    const pz = await dailyPuzzle(dateStr);
+    if (!pz) {
+      setOnlineStatus('Hoy no se pudo generar el puzzle. Inténtalo de nuevo mañana.');
+      return;
+    }
+    cleanupPeer();
+    maybeCloseMobile();
+    setMode('puzzle');
+    setPuzzle(pz);
+    setPuzzleSolved(false);
+    setPuzzleWrong(false);
+    setIsOnline(false);
+    setMyColor(pz.turn);
+    setFlipped(pz.turn === 'b');
+    setRoomCode(null);
+    resetBoard();
+    dispatch({ type: 'REBUILD', coords: pz.coords });
+    setOnlineStatus('Puzzle diario: mate en 1 y gana.');
+  }
+
   function loadStudy(study) {
     cleanupPeer();
     maybeCloseMobile();
@@ -1471,6 +1588,12 @@ export default function App() {
 
   function handleReset() {
     maybeCloseMobile();
+    if (mode === 'online' && isOnline && !outcome && !rematchSent) {
+      setRematchSent(true);
+      sendData({ type: 'rematch-offer' });
+      setOnlineStatus('Petición de revancha enviada…');
+      return;
+    }
     resetBoard();
     if (isOnline) {
       sendData({ type: 'reset' });
@@ -1527,7 +1650,7 @@ export default function App() {
       {sidebarOpen ? (
         <button type="button" className="side-backdrop" aria-label="Cerrar menú" onClick={() => setSidebarOpen(false)} />
       ) : null}
-      {mode !== 'menu' && mode !== 'study' ? (
+      {mode !== 'menu' && mode !== 'study' && mode !== 'puzzle' ? (
         <div className="mobile-clocks" aria-label="Reloj y turno">
           <span className={'mclock' + (game.turn === 'w' && !terminal ? ' active' : '')}>♔{whiteName ? ' ' + whiteName : ''} {formatClock(clocks.w)}</span>
           <span className="mclock-status" aria-live="polite">{statusText}</span>
@@ -1547,7 +1670,7 @@ export default function App() {
         </div>
 
         <button type="button" className="ghost-btn sound-toggle" aria-pressed={soundOn} onClick={toggleSound}><span className="ic">{soundOn ? '🔊' : '🔇'}</span><span className="label">{soundOn ? 'Sonido activado' : 'Sonido desactivado'}</span></button>
-        {mode !== 'menu' && mode !== 'study' ? (
+        {mode !== 'menu' && mode !== 'study' && mode !== 'puzzle' ? (
           <>
             <div className="clocks" aria-label="Reloj de la partida">
               <div className={'clockrow' + (game.turn === 'w' && !terminal ? ' active' : '')}><span>♔{whiteName ? ' ' + whiteName : ''}</span><span>{formatClock(clocks.w)}</span></div>
@@ -1633,6 +1756,7 @@ export default function App() {
             {navTab === 'study' ? (
               <div className="side-section">
                 <p className="tab-hint">Jugadas maestras explicadas: reproduce la línea en el tablero y explora libremente.</p>
+                <button type="button" className="primary" onClick={loadPuzzle}>♟ Puzzle diario (mate en 1)</button>
                 {STUDIES.map((s) => (
                   <button key={s.id} type="button" className="study-item" onClick={() => loadStudy(s)}>
                     <span className="study-item-title">{s.title}</span>
@@ -1676,12 +1800,20 @@ export default function App() {
               <p className="study-text"><em>{currentStudy.trivia}</em></p>
             </div>
           </>
+        ) : mode === 'puzzle' ? (
+          <>
+            <nav className="side-nav" aria-label="Puzzle diario">
+              <button type="button" onClick={loadPuzzle}><span className="ic">♟</span><span className="label">Reiniciar puzzle</span></button>
+              <button type="button" onClick={goToMenu}><span className="ic">☰</span><span className="label">Menú principal</span></button>
+            </nav>
+            <p className="tab-hint">{puzzleSolved ? '¡Mate! Puzzle diario resuelto. Mañana habrá otro reto.' : puzzleWrong ? 'Esa no es el mate. Inténtalo de nuevo.' : 'Mate en 1: encuentra la jugada ganadora.'}</p>
+          </>
         ) : (
           <nav className="side-nav" aria-label="Opciones de la partida">
             {(mode === 'cpu' || mode === 'local') && ui.history.length > 0 ? (
               <button type="button" onClick={undoMoves}><span className="ic">↶</span><span className="label">Deshacer jugada</span></button>
             ) : null}
-            <button type="button" onClick={handleReset}><span className="ic">↺</span><span className="label">Nueva partida</span></button>
+            <button type="button" onClick={handleReset}><span className="ic">↺</span><span className="label">{mode === 'online' && isOnline && !outcome ? (rematchSent ? 'Revancha pedida…' : 'Pedir revancha') : 'Nueva partida'}</span></button>
             <button type="button" onClick={() => setFlipped((f) => !f)}><span className="ic">⇕</span><span className="label">Girar tablero</span></button>
             <button type="button" onClick={showHint}><span className="ic">💡</span><span className="label">{hintMove ? 'Sugerencia: ' + hintMove.text : 'Sugerencia'}</span></button>
             {mode === 'online' && isOnline && !resignedBy ? (
@@ -1695,6 +1827,27 @@ export default function App() {
                 </div>
               ) : (
                 <button type="button" onClick={() => setConfirmResign(true)}><span className="ic">⚑</span><span className="label">Terminar partida</span></button>
+              )
+            ) : null}
+            {mode === 'online' && isOnline && !outcome ? (
+              drawOfferReceived ? (
+                <div className="side-group">
+                  <span className="label side-label">Tu rival ofrece tablas</span>
+                  <div className="row">
+                    <button type="button" onClick={acceptDraw}>Aceptar tablas</button>
+                    <button type="button" onClick={declineDraw}>Rechazar</button>
+                  </div>
+                </div>
+              ) : rematchReceived ? (
+                <div className="side-group">
+                  <span className="label side-label">¿Revancha?</span>
+                  <div className="row">
+                    <button type="button" onClick={acceptRematch}>Aceptar revancha</button>
+                    <button type="button" onClick={declineRematch}>Rechazar</button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" disabled={drawOfferSent || game.turn !== myColor} onClick={offerDraw}><span className="ic">½</span><span className="label">{drawOfferSent ? 'Tablas ofrecidas…' : 'Ofrecer tablas'}</span></button>
               )
             ) : null}
             {mode === 'local' ? (

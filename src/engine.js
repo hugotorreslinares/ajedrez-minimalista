@@ -29,7 +29,8 @@ function initialState() {
     board: initialBoard(),
     turn: 'w',
     castling: { wK: true, wQ: true, bK: true, bQ: true },
-    enPassant: null
+    enPassant: null,
+    halfmove: 0
   };
 }
 
@@ -184,7 +185,8 @@ function applyMove(state, move) {
   if (piece.type === 'p' && Math.abs(move.to.r - move.from.r) === 2) {
     enPassant = { r: (move.from.r + move.to.r) / 2, c: move.from.c };
   }
-  return { board: board, turn: opp(state.turn), castling: castling, enPassant: enPassant };
+  var halfmove = (piece.type === 'p' || captured) ? 0 : ((state.halfmove || 0) + 1);
+  return { board: board, turn: opp(state.turn), castling: castling, enPassant: enPassant, halfmove: halfmove };
 }
 
 function legalMoves(state, r, c) {
@@ -381,4 +383,21 @@ function positionKey(state) {
   return key;
 }
 
-export { GLYPH, LETTER, inBounds, opp, sqName, initialState, findKing, isAttacked, inCheck, legalMoves, allLegalMoves, applyMove, capturedPiece, notation, evaluate, findBestMove, analyzePosition, positionKey };
+// Material insuficiente para dar mate (posición muerta): solo reyes, un solo
+// menor, o todos alfiles en casillas del mismo color.
+function insufficientMaterial(board) {
+  var minors = [];
+  for (var r = 0; r < 8; r++) {
+    for (var c = 0; c < 8; c++) {
+      var p = board[r][c];
+      if (!p || p.type === 'k') continue;
+      if (p.type === 'p' || p.type === 'r' || p.type === 'q') return false;
+      minors.push({ type: p.type, parity: (r + c) % 2 });
+    }
+  }
+  if (minors.length === 0) return true;
+  if (minors.length === 1) return true;
+  return minors.every(function (m) { return m.type === 'b' && m.parity === minors[0].parity; });
+}
+
+export { GLYPH, LETTER, inBounds, opp, sqName, initialState, findKing, isAttacked, inCheck, legalMoves, allLegalMoves, applyMove, capturedPiece, notation, evaluate, findBestMove, analyzePosition, positionKey, insufficientMaterial };

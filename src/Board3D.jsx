@@ -243,6 +243,8 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
 
     function rebuild() {
       const p = propsRef.current;
+      const anims = [];
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       while (piecesGroup.children.length) piecesGroup.remove(piecesGroup.children[0]);
       while (highlightsGroup.children.length) highlightsGroup.remove(highlightsGroup.children[0]);
       for (let r = 0; r < 8; r++) {
@@ -272,6 +274,21 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
           const mesh = makePiece(piece.type, piece.color, mats, geos);
           mesh.position.set(c - 3.5, 0.09, r - 3.5);
           mesh.traverse((o) => { o.userData.square = { r, c }; });
+          if (!reduceMotion && p.lastMove) {
+            let glideFrom = null;
+            if (r === p.lastMove.to.r && c === p.lastMove.to.c) {
+              glideFrom = p.lastMove.from;
+            } else if (piece.type === 'r' && Math.abs(p.lastMove.to.c - p.lastMove.from.c) === 2) {
+              const kingside = p.lastMove.to.c > p.lastMove.from.c;
+              if (c === (kingside ? 5 : 3)) glideFrom = { r: p.lastMove.to.r, c: kingside ? 7 : 0 };
+            }
+            if (glideFrom) {
+              const fromPos = new THREE.Vector3(glideFrom.c - 3.5, 0.09, glideFrom.r - 3.5);
+              const toPos = mesh.position.clone();
+              mesh.position.copy(fromPos);
+              anims.push({ mesh, fromPos, toPos, start: performance.now() });
+            }
+          }
           piecesGroup.add(mesh);
         }
       }
@@ -298,6 +315,7 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
         marker.position.set(m.to.c - 3.5, 0.12, m.to.r - 3.5);
         highlightsGroup.add(marker);
       });
+      if (sceneRef.current) sceneRef.current.animations = anims;
     }
     rebuild();
 
@@ -343,12 +361,23 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
     let raf = 0;
     function loop() {
       raf = requestAnimationFrame(loop);
+      const animsNow = sceneRef.current && sceneRef.current.animations;
+      if (animsNow && animsNow.length) {
+        const nowT = performance.now();
+        for (let i = animsNow.length - 1; i >= 0; i--) {
+          const a = animsNow[i];
+          const t = Math.min(1, (nowT - a.start) / 220);
+          const e = t * t * (3 - 2 * t);
+          a.mesh.position.lerpVectors(a.fromPos, a.toPos, e);
+          if (t >= 1) animsNow.splice(i, 1);
+        }
+      }
       controls.update();
       renderer.render(scene, camera);
     }
     loop();
 
-    sceneRef.current = { rebuild, controls, camera, coordsGroup };
+    sceneRef.current = { rebuild, controls, camera, coordsGroup, animations: [] };
     coordsGroup.visible = !!propsRef.current.showCoords;
 
     return () => {
