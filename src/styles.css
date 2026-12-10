@@ -584,3 +584,30 @@ button:disabled { opacity: 0.45; cursor: default; }
   line-height: 1;
 }
 .save-box .save-continue { background: #111; color: #fff; }
+
+.mode-context {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #111;
+  color: #fff;
+  padding: 8px 10px;
+}
+.mode-name { font-weight: 700; font-size: 14px; }
+.mode-context .side-status { color: #fff; font-weight: 400; }
+.side-exit {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 10px;
+  border: 1px solid #111;
+  background: #111;
+  color: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  margin-top: 10px;
+}
+.side-exit .ic { width: 16px; flex: 0 0 16px; text-align: center; }

@@ -476,6 +476,7 @@ export default function App() {
   const whiteName = mode === 'online' ? (myColor === 'w' ? playerName || 'Tú' : opponentName || 'Rival') : '';
   const blackName = mode === 'online' ? (myColor === 'b' ? playerName || 'Tú' : opponentName || 'Rival') : '';
   const apiBase = apiBaseFromRelay();
+  const modeContext = mode === 'cpu' ? 'Contra la computadora · ' + difficultyLabel : mode === 'online' ? 'Partida online' : mode === 'local' ? 'Local · 2 jugadores' : mode === 'study' ? 'Estudio · ' + currentStudy.title : mode === 'puzzle' ? 'Puzzle diario' : '';
   const lastMove = useMemo(() => {
     const last = ui.coords[ui.coords.length - 1];
     return last ? { from: last.from, to: last.to } : null;
@@ -1737,7 +1738,7 @@ export default function App() {
       <aside className="sidebar">
         <h1>Ajedrez</h1>
         {mode === 'menu' ? <p className="panel-status" aria-live="polite">{onlineStatus}</p> : null}
-        {mode !== 'menu' ? <p className="side-status" aria-live="polite">{statusText}</p> : null}
+        {mode !== 'menu' ? (<div className="mode-context"><span className="mode-name">{modeContext}</span><p className="side-status" aria-live="polite">{statusText}</p></div>) : null}
         {mode !== 'menu' && mode !== 'study' && mode !== 'puzzle' ? (
           <>
             <div className="clocks" aria-label="Reloj de la partida">
@@ -1885,12 +1886,12 @@ export default function App() {
           </>
         ) : (
           <nav className="side-nav" aria-label="Opciones de la partida">
+            <button type="button" onClick={handleReset}><span className="ic">↺</span><span className="label">{mode === 'online' && isOnline && !outcome ? (rematchSent ? 'Revancha pedida…' : 'Pedir revancha') : 'Nueva partida'}</span></button>
             {(mode === 'cpu' || mode === 'local') && ui.history.length > 0 ? (
               <button type="button" onClick={undoMoves}><span className="ic">↶</span><span className="label">Deshacer jugada</span></button>
             ) : null}
-            <button type="button" onClick={handleReset}><span className="ic">↺</span><span className="label">{mode === 'online' && isOnline && !outcome ? (rematchSent ? 'Revancha pedida…' : 'Pedir revancha') : 'Nueva partida'}</span></button>
-            <button type="button" onClick={() => setFlipped((f) => !f)}><span className="ic">⇕</span><span className="label">Girar tablero</span></button>
             <button type="button" onClick={showHint}><span className="ic">💡</span>{hintMove && hintMove.piece ? <PieceIcon piece={hintMove.piece} /> : null}<span className="label">{hintMove ? 'Sugerencia: ' + hintMove.text : 'Sugerencia'}</span></button>
+            <button type="button" onClick={() => setFlipped((f) => !f)}><span className="ic">⇕</span><span className="label">Girar tablero</span></button>
             {mode === 'online' && isOnline && !resignedBy ? (
               confirmResign ? (
                 <div className="side-group">
@@ -1935,8 +1936,7 @@ export default function App() {
               </div>
             ) : null}
             <button type="button" aria-pressed={showArchive} onClick={() => setShowArchive((v) => !v)}><span className="ic">▤</span><span className="label">Partidas ({archive.length})</span></button>
-            <button type="button" onClick={goToMenu}><span className="ic">☰</span><span className="label">Menú principal</span></button>
-          </nav>
+            </nav>
         )}
 
         {outcome ? (
@@ -2052,6 +2052,7 @@ export default function App() {
         ) : null}
 
                 </div>
+        {mode !== 'menu' ? (<button type="button" className="side-exit" onClick={goToMenu}><span className="ic">←</span><span className="label">Menú principal</span></button>) : null}
         <footer className="side-footer">
           <a href="https://hugoandres.me" target="_blank" rel="noopener noreferrer">hugoandres.me</a>
         </footer>
