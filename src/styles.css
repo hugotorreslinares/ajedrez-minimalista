@@ -116,7 +116,8 @@ button { font: inherit; }
 .captured-box { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .captured-box svg { width: 18px; height: 18px; vertical-align: -4px; }
 
-.side-footer { margin-top: auto; padding-top: 8px; font-size: 11px; }
+.side-utils { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+.side-footer { padding-top: 8px; font-size: 11px; }
 .side-footer a { color: #999; text-decoration: none; }
 .side-footer a:hover { color: #111; text-decoration: underline; }
 .board-footer { display: none; }

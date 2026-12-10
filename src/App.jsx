@@ -1728,16 +1728,8 @@ export default function App() {
 
       <aside className="sidebar">
         <h1>Ajedrez</h1>
-        <p className="side-status" aria-live="polite">{statusText}</p>
-        <div className="side-group vista-group">
-          <span className="label side-label">Vista</span>
-          <div className="diff-row">
-            <button type="button" className={'diff-btn' + (!view3d ? ' active' : '')} aria-pressed={!view3d} onClick={() => toggleView(false)}>Minimalista</button>
-            <button type="button" className={'diff-btn' + (view3d ? ' active' : '')} aria-pressed={view3d} onClick={() => toggleView(true)}>3D</button>
-          </div>
-        </div>
-
-        <button type="button" className="ghost-btn sound-toggle" aria-pressed={soundOn} onClick={toggleSound}><span className="ic">{soundOn ? '🔊' : '🔇'}</span><span className="label">{soundOn ? 'Sonido activado' : 'Sonido desactivado'}</span></button>
+        {mode === 'menu' ? <p className="panel-status" aria-live="polite">{onlineStatus}</p> : null}
+        {mode !== 'menu' ? <p className="side-status" aria-live="polite">{statusText}</p> : null}
         {mode !== 'menu' && mode !== 'study' && mode !== 'puzzle' ? (
           <>
             <div className="clocks" aria-label="Reloj de la partida">
@@ -1756,31 +1748,9 @@ export default function App() {
           </>
         ) : null}
 
-        {apiBase ? (
-          account ? (
-            <div className="side-section account-box">
-              <span className="side-label">Tu cuenta</span>
-              <span>Hola, <strong>{account.name}</strong></span>
-              <button type="button" onClick={logoutAccount}>Cerrar sesión</button>
-            </div>
-          ) : (
-            <div className="side-section account-box">
-              <span className="side-label">Tu cuenta · historial en la nube</span>
-              <input type="text" placeholder="Usuario" aria-label="Usuario de la cuenta" autoComplete="username" maxLength={24} value={acctUser} onChange={(e) => setAcctUser(e.target.value)} />
-              <input type="password" placeholder="Clave" aria-label="Clave de la cuenta" autoComplete="current-password" value={acctPass} onChange={(e) => setAcctPass(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submitAccount('login'); }} />
-              <div className="row">
-                <button type="button" onClick={() => submitAccount('login')}>Entrar</button>
-                <button type="button" onClick={() => submitAccount('register')}>Crear cuenta</button>
-              </div>
-              {accountMsg ? <p className="tab-hint">{accountMsg}</p> : null}
-            </div>
-          )
-        ) : null}
-
         {mode === 'menu' ? (
           <>
-            <p className="panel-status" aria-live="polite">{onlineStatus}</p>
-            <nav className="side-nav" aria-label="Modo de juego">
+                        <nav className="side-nav" aria-label="Modo de juego">
               <button type="button" className={navTab === 'cpu' ? 'active' : ''} aria-pressed={navTab === 'cpu'} onClick={() => setNavTab('cpu')}><span className="ic">⚙</span><span className="label">Computadora</span></button>
               <button type="button" className={navTab === 'online' ? 'active' : ''} aria-pressed={navTab === 'online'} onClick={() => setNavTab('online')}><span className="ic">◎</span><span className="label">Online</span></button>
               <button type="button" className={navTab === 'local' ? 'active' : ''} aria-pressed={navTab === 'local'} onClick={() => setNavTab('local')}><span className="ic">♟</span><span className="label">Local</span></button>
@@ -1802,7 +1772,28 @@ export default function App() {
 
             {navTab === 'online' ? (
               <div className="side-section">
-                <label className="side-label" htmlFor="player-name">Tu nombre</label>
+                {apiBase ? (
+          account ? (
+            <div className="side-section account-box">
+              <span className="side-label">Tu cuenta</span>
+              <span>Hola, <strong>{account.name}</strong></span>
+              <button type="button" onClick={logoutAccount}>Cerrar sesión</button>
+            </div>
+          ) : (
+            <div className="side-section account-box">
+              <span className="side-label">Tu cuenta · historial en la nube</span>
+              <input type="text" placeholder="Usuario" aria-label="Usuario de la cuenta" autoComplete="username" maxLength={24} value={acctUser} onChange={(e) => setAcctUser(e.target.value)} />
+              <input type="password" placeholder="Clave" aria-label="Clave de la cuenta" autoComplete="current-password" value={acctPass} onChange={(e) => setAcctPass(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submitAccount('login'); }} />
+              <div className="row">
+                <button type="button" onClick={() => submitAccount('login')}>Entrar</button>
+                <button type="button" onClick={() => submitAccount('register')}>Crear cuenta</button>
+              </div>
+              {accountMsg ? <p className="tab-hint">{accountMsg}</p> : null}
+            </div>
+          )
+        ) : null}
+
+                        <label className="side-label" htmlFor="player-name">Tu nombre</label>
                 <input
                   id="player-name" ref={nameInputRef} type="text" maxLength={24} autoComplete="name"
                   placeholder="Ej. Ana" value={playerName} aria-label="Tu nombre"
@@ -1979,26 +1970,6 @@ export default function App() {
           </div>
         ) : null}
 
-        {!isStandalone ? (
-          <div className="side-section install-box">
-            <button type="button" className="install-btn" onClick={installApp}><span className="ic">⬇</span><span className="label">Agregar a pantalla de inicio</span></button>
-            {showInstallHelp ? (
-              <p className="install-help">
-                {isIOS
-                  ? 'En Safari: toca Compartir y luego «Agregar a pantalla de inicio».'
-                  : 'En el menú del navegador (⋮), elige «Instalar aplicación» o «Agregar a pantalla de inicio».'}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {apiBase ? (
-          <div className="side-section install-box">
-            <button type="button" className="install-btn" aria-pressed={reminderOn} onClick={toggleDailyReminder}><span className="ic">🔔</span><span className="label">{reminderOn ? 'Recordatorio diario: sí' : 'Recordatorio diario'}</span></button>
-            {reminderOn ? <p className="install-help">Te avisaremos a las 19:00 para jugar tu partida diaria.</p> : null}
-          </div>
-        ) : null}
-
         {mode === 'online' && roomCode ? (
           <div className="side-section room-code-box">
             <span className="label side-label">Envía este enlace a tu rival</span>
@@ -2008,7 +1979,7 @@ export default function App() {
           </div>
         ) : null}
 
-        {savedGame && ui.history.length === 0 ? (
+        {mode === 'menu' && savedGame && ui.history.length === 0 ? (
           <div className="save-box">
             <span>
               Guardada ({new Date(savedGame.savedAt).toLocaleString('es')})
@@ -2049,6 +2020,37 @@ export default function App() {
             )}
           </section>
         ) : null}
+        <div className="side-utils">
+<div className="side-group vista-group">
+          <span className="label side-label">Vista</span>
+          <div className="diff-row">
+            <button type="button" className={'diff-btn' + (!view3d ? ' active' : '')} aria-pressed={!view3d} onClick={() => toggleView(false)}>Minimalista</button>
+            <button type="button" className={'diff-btn' + (view3d ? ' active' : '')} aria-pressed={view3d} onClick={() => toggleView(true)}>3D</button>
+          </div>
+        </div>
+
+        <button type="button" className="ghost-btn sound-toggle" aria-pressed={soundOn} onClick={toggleSound}><span className="ic">{soundOn ? '🔊' : '🔇'}</span><span className="label">{soundOn ? 'Sonido activado' : 'Sonido desactivado'}</span></button>
+        {!isStandalone ? (
+          <div className="side-section install-box">
+            <button type="button" className="install-btn" onClick={installApp}><span className="ic">⬇</span><span className="label">Agregar a pantalla de inicio</span></button>
+            {showInstallHelp ? (
+              <p className="install-help">
+                {isIOS
+                  ? 'En Safari: toca Compartir y luego «Agregar a pantalla de inicio».'
+                  : 'En el menú del navegador (⋮), elige «Instalar aplicación» o «Agregar a pantalla de inicio».'}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {apiBase ? (
+          <div className="side-section install-box">
+            <button type="button" className="install-btn" aria-pressed={reminderOn} onClick={toggleDailyReminder}><span className="ic">🔔</span><span className="label">{reminderOn ? 'Recordatorio diario: sí' : 'Recordatorio diario'}</span></button>
+            {reminderOn ? <p className="install-help">Te avisaremos a las 19:00 para jugar tu partida diaria.</p> : null}
+          </div>
+        ) : null}
+
+                </div>
         <footer className="side-footer">
           <a href="https://hugoandres.me" target="_blank" rel="noopener noreferrer">hugoandres.me</a>
         </footer>
