@@ -80,6 +80,7 @@ button { font: inherit; }
 .diff-btn { font-size: 13px; padding: 5px 10px; border: 1px solid #111; background: transparent; color: #111; cursor: pointer; }
 .diff-btn.active { background: #111; color: #fff; }
 .primary { width: 100%; padding: 9px 10px; font-size: 15px; border: 1px solid #111; background: #111; color: #fff; cursor: pointer; }
+.side-nav > button.primary { background: #111; color: #fff; }
 .or { text-align: center; color: #888; font-size: 13px; margin: 2px 0 0; }
 .row { display: flex; gap: 6px; }
 .row input { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid #111; font: inherit; font-size: 16px; background: #fff; color: #111; }

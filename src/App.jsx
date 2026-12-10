@@ -354,6 +354,8 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
   const [cpuColor, setCpuColor] = useState('w');
   const [studyId, setStudyId] = useState(STUDIES[0].id);
+  const [playing, setPlaying] = useState(false);
+  const [playSpeedIdx, setPlaySpeedIdx] = useState(1); // 0 lenta, 1 normal, 2 rápida
   const [soundOn, setSoundOn] = useState(() => {
     try { return localStorage.getItem('ajedrez-sonido') !== '0'; } catch (e) { return true; }
   });
@@ -524,6 +526,7 @@ export default function App() {
   }
 
   function resetBoard() {
+    setPlaying(false);
     analysisRunRef.current += 1;
     setAnalysis(null);
     setAnalysing(false);
@@ -659,6 +662,7 @@ export default function App() {
   }
 
   function doMove(move) {
+    if (mode === 'study') setPlaying(false);
     const coords = { from: { r: move.from.r, c: move.from.c }, to: { r: move.to.r, c: move.to.c } };
     dispatchMoveWithAnimation(move, game);
     setSelected(null);
@@ -1132,7 +1136,7 @@ export default function App() {
 
   // Reloj de la partida: corre para el jugador en turno, sin contar antes de la primera jugada ni al terminar.
   useEffect(() => {
-    if (mode === 'menu' || terminal || resignedBy || ui.history.length === 0 || (mode === 'online' && !isOnline)) return;
+    if (mode === 'menu' || mode === 'study' || terminal || resignedBy || ui.history.length === 0 || (mode === 'online' && !isOnline)) return;
     const turn = game.turn;
     const timer = setInterval(() => {
       setClocks((prev) => ({ w: prev.w, b: prev.b, [turn]: prev[turn] + 1 }));
@@ -1390,6 +1394,21 @@ export default function App() {
     setOnlineStatus(study.title);
   }
 
+  function togglePlay() {
+    if (playing) { setPlaying(false); return; }
+    if (studyDeviated || studyPly >= currentStudy.moves.length) loadStudy(currentStudy);
+    setPlaying(true);
+  }
+
+  // Reproducción automática de la línea: una jugada cada tanto según velocidad.
+  useEffect(() => {
+    if (!playing || mode !== 'study') return;
+    if (studyDeviated || !nextStudyMove) { setPlaying(false); return; }
+    const delays = [1700, 1150, 650];
+    const timer = setTimeout(() => { stepForward(); }, delays[playSpeedIdx]);
+    return () => clearTimeout(timer);
+  }, [playing, mode, game, studyDeviated, playSpeedIdx]); // sin nextStudyMove: su identidad cambia en cada render y resetearía el temporizador
+
   function stepForward() {
     if (!nextStudyMove || studyDeviated) return;
     dispatchMoveWithAnimation(nextStudyMove, game);
@@ -1397,6 +1416,7 @@ export default function App() {
   }
 
   function stepBack() {
+    setPlaying(false);
     if (ui.coords.length === 0) return;
     setAnimations([]);
     setSelected(null);
@@ -1590,6 +1610,8 @@ export default function App() {
         ) : mode === 'study' ? (
           <>
             <nav className="side-nav" aria-label="Estudio">
+              <button type="button" className="primary" onClick={togglePlay}><span className="ic">{playing ? '⏸' : '▶'}</span><span className="label">{playing ? 'Detener' : 'Reproducir línea'}</span></button>
+              <button type="button" onClick={() => setPlaySpeedIdx((v) => (v + 1) % 3)}><span className="ic">⏱</span><span className="label">Velocidad: {playSpeedIdx === 0 ? 'Lenta' : playSpeedIdx === 2 ? 'Rápida' : 'Normal'}</span></button>
               <button type="button" disabled={!nextStudyMove || studyDeviated} onClick={stepForward}><span className="ic">▶</span><span className="label">{studyDeviated ? 'Fuera de la línea' : nextStudyMove ? 'Siguiente: ' + notation(game, nextStudyMove) : studyPly >= currentStudy.moves.length ? 'Fin de la línea' : 'Fuera de la línea'}</span></button>
               <button type="button" disabled={ui.coords.length === 0} onClick={stepBack}><span className="ic">↩</span><span className="label">Anterior</span></button>
               <button type="button" onClick={() => loadStudy(currentStudy)}><span className="ic">↺</span><span className="label">Reiniciar estudio</span></button>
