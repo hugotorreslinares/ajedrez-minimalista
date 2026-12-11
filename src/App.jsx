@@ -476,7 +476,6 @@ export default function App() {
   const whiteName = mode === 'online' ? (myColor === 'w' ? playerName || 'Tú' : opponentName || 'Rival') : '';
   const blackName = mode === 'online' ? (myColor === 'b' ? playerName || 'Tú' : opponentName || 'Rival') : '';
   const apiBase = apiBaseFromRelay();
-  const modeContext = mode === 'cpu' ? 'Contra la computadora · ' + difficultyLabel : mode === 'online' ? 'Partida online' : mode === 'local' ? 'Local · 2 jugadores' : mode === 'study' ? 'Estudio · ' + currentStudy.title : mode === 'puzzle' ? 'Puzzle diario' : '';
   const lastMove = useMemo(() => {
     const last = ui.coords[ui.coords.length - 1];
     return last ? { from: last.from, to: last.to } : null;
@@ -529,6 +528,7 @@ export default function App() {
     return diff;
   }, [game]);
   const currentStudy = [...STUDIES, ...GAMES].find((s) => s.id === studyId) || STUDIES[0];
+  const modeContext = mode === 'cpu' ? 'Contra la computadora · ' + difficultyLabel : mode === 'online' ? 'Partida online' : mode === 'local' ? 'Local · 2 jugadores' : mode === 'study' ? 'Estudio · ' + currentStudy.title : mode === 'puzzle' ? 'Puzzle diario' : '';
   const studyPly = ui.coords.length;
   const nextStudyCoords = studyPly < currentStudy.moves.length ? currentStudy.moves[studyPly] : null;
   const nextStudyMove = nextStudyCoords ? findMove(game, sqCoord(nextStudyCoords[0]), sqCoord(nextStudyCoords[1])) : null;
