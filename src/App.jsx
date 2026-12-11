@@ -1736,6 +1736,7 @@ export default function App() {
       ) : null}
 
       <aside className="sidebar">
+        {mode !== 'menu' ? (<button type="button" className="side-exit" onClick={goToMenu}><span className="ic">←</span><span className="label">Menú principal</span></button>) : null}
         <h1>Ajedrez</h1>
         {mode === 'menu' ? <p className="panel-status" aria-live="polite">{onlineStatus}</p> : null}
         {mode !== 'menu' ? (<div className="mode-context"><span className="mode-name">{modeContext}</span><p className="side-status" aria-live="polite">{statusText}</p></div>) : null}
@@ -1861,7 +1862,6 @@ export default function App() {
               <button type="button" disabled={!nextStudyMove || studyDeviated} onClick={stepForward}><span className="ic">▶</span>{nextStudyMove ? <PieceIcon piece={game.board[nextStudyMove.from.r][nextStudyMove.from.c]} /> : null}<span className="label">{studyDeviated ? 'Fuera de la línea' : nextStudyMove ? 'Siguiente: ' + notation(game, nextStudyMove) : studyPly >= currentStudy.moves.length ? 'Fin de la línea' : 'Fuera de la línea'}</span></button>
               <button type="button" disabled={ui.coords.length === 0} onClick={stepBack}><span className="ic">↩</span><span className="label">Anterior</span></button>
               <button type="button" onClick={() => loadStudy(currentStudy)}><span className="ic">↺</span><span className="label">Reiniciar estudio</span></button>
-              <button type="button" onClick={goToMenu}><span className="ic">☰</span><span className="label">Menú principal</span></button>
             </nav>
             <p className="tab-hint">{studyDeviated ? 'Saliste de la línea: sigue explorando libremente o reinicia el estudio.' : 'Jugada ' + studyPly + '/' + currentStudy.moves.length + ' — también puedes mover libremente.'}</p>
             <div className="side-section study-info">
@@ -1880,7 +1880,6 @@ export default function App() {
           <>
             <nav className="side-nav" aria-label="Puzzle diario">
               <button type="button" onClick={loadPuzzle}><span className="ic">♟</span><span className="label">Reiniciar puzzle</span></button>
-              <button type="button" onClick={goToMenu}><span className="ic">☰</span><span className="label">Menú principal</span></button>
             </nav>
             <p className="tab-hint">{puzzleSolved ? '¡Mate! Puzzle diario resuelto. Mañana habrá otro reto.' : puzzleWrong ? 'Esa no es el mate. Inténtalo de nuevo.' : 'Mate en 1: encuentra la jugada ganadora.'}</p>
           </>
@@ -2052,7 +2051,6 @@ export default function App() {
         ) : null}
 
                 </div>
-        {mode !== 'menu' ? (<button type="button" className="side-exit" onClick={goToMenu}><span className="ic">←</span><span className="label">Menú principal</span></button>) : null}
         <footer className="side-footer">
           <a href="https://hugoandres.me" target="_blank" rel="noopener noreferrer">hugoandres.me</a>
         </footer>
