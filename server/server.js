@@ -32,6 +32,7 @@ const MIME = {
 // --- Cuentas e historial en la nube (archivo JSON, sin BD ni proveedores) ---
 const storeFile = path.join(dataDir, 'store.json');
 let store = { users: [], games: [], sessions: {}, subscriptions: [] };
+const loginAttempts = new Map();
 
 function loadStore() {
   try {
@@ -39,7 +40,10 @@ function loadStore() {
     const parsed = JSON.parse(fs.readFileSync(storeFile, 'utf8'));
     if (Array.isArray(parsed.users)) store.users = parsed.users;
     if (Array.isArray(parsed.games)) store.games = parsed.games;
-    if (parsed.sessions && typeof parsed.sessions === 'object') store.sessions = parsed.sessions;
+    if (parsed.sessions && typeof parsed.sessions === 'object') {
+      // Solo claves hasheadas (sha256 hex = 64): las sesiones viejas en claro se descartan.
+      store.sessions = Object.fromEntries(Object.entries(parsed.sessions).filter(([k]) => k.length === 64));
+    }
     if (Array.isArray(parsed.subscriptions)) store.subscriptions = parsed.subscriptions;
   } catch (e) {
     console.error('No se pudo cargar store.json:', e.message);
@@ -133,11 +137,15 @@ function readBody(req) {
   });
 }
 
+function tokenKey(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
 function authUser(req) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) return null;
-  const userId = store.sessions[token];
+  const userId = store.sessions[tokenKey(token)];
   return store.users.find((u) => u.id === userId) || null;
 }
 
@@ -154,7 +162,7 @@ async function handleApi(req, res) {
       const name = String(body.name || '').trim();
       const password = String(body.password || '');
       if (name.length < 2 || name.length > 24) return jsonRes(res, 400, { error: 'El nombre debe tener entre 2 y 24 caracteres.' });
-      if (password.length < 4) return jsonRes(res, 400, { error: 'La clave debe tener al menos 4 caracteres.' });
+      if (route === '/api/register' && password.length < 6) return jsonRes(res, 400, { error: 'La clave debe tener al menos 6 caracteres.' });
       let user = store.users.find((u) => u.name.toLowerCase() === name.toLowerCase());
       if (route === '/api/register') {
         if (user) return jsonRes(res, 409, { error: 'Ese nombre ya está en uso. Prueba iniciar sesión.' });
@@ -165,11 +173,22 @@ async function handleApi(req, res) {
           createdAt: Date.now(),
         };
         store.users.push(user);
-      } else if (!user || !verifyPassword(password, user.pass)) {
-        return jsonRes(res, 401, { error: 'Usuario o clave incorrectos.' });
+      } else {
+        const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'local';
+        const rateKey = ip + '|' + name.toLowerCase();
+        const now = Date.now();
+        const attempts = (loginAttempts.get(rateKey) || []).filter((t) => now - t < 300000);
+        loginAttempts.set(rateKey, attempts);
+        if (attempts.length >= 10) return jsonRes(res, 429, { error: 'Demasiados intentos. Espera unos minutos.' });
+        if (!user || !verifyPassword(password, user.pass)) {
+          attempts.push(now);
+          loginAttempts.set(rateKey, attempts);
+          return jsonRes(res, 401, { error: 'Usuario o clave incorrectos.' });
+        }
+        loginAttempts.delete(rateKey);
       }
       const token = crypto.randomBytes(24).toString('hex');
-      store.sessions[token] = user.id;
+      store.sessions[tokenKey(token)] = user.id;
       scheduleSaveStore();
       return jsonRes(res, 200, { token, name: user.name });
     }

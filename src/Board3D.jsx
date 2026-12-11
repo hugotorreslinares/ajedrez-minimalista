@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { capturedPiece } from './engine.js';
@@ -124,11 +124,18 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
   const sceneRef = useRef(null);
   const propsRef = useRef({});
   propsRef.current = { game, flipped, selected, legalMoves, checkSquare, showCoords, lastMove, hintMove, onSquare };
+  const [webglFailed, setWebglFailed] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch (e) {
+      setWebglFailed(true);
+      return undefined;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -421,5 +428,6 @@ export default function Board3D({ game, flipped, selected, legalMoves, checkSqua
     s.controls.update();
   }, [flipped]);
 
+  if (webglFailed) return <div className="board3d-wrap board3d-loading">WebGL no disponible en este navegador. Cambia a Minimalista.</div>;
   return <div ref={containerRef} className="board3d-wrap" aria-label="Tablero 3D: arrastra para girar la vista" />;
 }

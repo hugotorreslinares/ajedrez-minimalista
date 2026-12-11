@@ -647,7 +647,7 @@ export default function App() {
       blackName: mode === 'online' ? blackName : null,
       myName: mode === 'online' ? playerName : null,
     };
-    setArchive((prev) => (prev.some((r) => r.id === gameId || r.signature === signature) ? prev : [...prev, record]));
+    setArchive((prev) => (prev.some((r) => r.id === gameId || r.signature === signature) ? prev : [...prev, record].slice(-200)));
     uploadGameRecord(record);
   }, [terminal, check, game, ui, gameId, mode, isOnline, myColor, difficulty, archive, resignedBy, whiteName, blackName, playerName, drawAgreement, isDeadDraw]);
 
@@ -705,6 +705,7 @@ export default function App() {
 
   function showHint() {
     if (terminal || resignedBy) return;
+    if ((mode === 'online' || mode === 'cpu') && game.turn !== myColor) return;
     const res = analyzePosition(game);
     if (!res.bestMove) return;
     const hintPiece = game.board[res.bestMove.from.r][res.bestMove.from.c];
@@ -712,6 +713,7 @@ export default function App() {
   }
 
   function dispatchMoveWithAnimation(move, gameSnapshot) {
+    setPreviewPly(null);
     setHintMove(null);
     const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduced) {
@@ -934,10 +936,11 @@ export default function App() {
             myName: g.myName || null,
           });
         });
-        return [...byId.values()].sort((a, b) => new Date(a.endedAt) - new Date(b.endedAt));
+        return [...byId.values()].sort((a, b) => new Date(a.endedAt) - new Date(b.endedAt)).slice(-200);
       });
     } catch (e) {
-      setAccountMsg(e.message || 'No se pudo cargar tu historial.');
+      if (e.message && e.message.includes('Sesión inválida')) logoutAccount();
+      else setAccountMsg(e.message || 'No se pudo cargar tu historial.');
     }
   }
 
@@ -952,7 +955,8 @@ export default function App() {
   async function submitAccount(kind) {
     const name = acctUser.trim();
     if (name.length < 2 || name.length > 24) { setAccountMsg('El nombre debe tener entre 2 y 24 caracteres.'); return; }
-    if (acctPass.length < 4) { setAccountMsg('La clave debe tener al menos 4 caracteres.'); return; }
+    if (kind === 'register' && acctPass.length < 6) { setAccountMsg('La clave debe tener al menos 6 caracteres.'); return; }
+    if (kind === 'login' && !acctPass) { setAccountMsg('Escribe tu clave.'); return; }
     try {
       const data = await accountRequest(kind === 'register' ? '/api/register' : '/api/login', {
         method: 'POST',
@@ -1477,8 +1481,19 @@ export default function App() {
     playMoveSound(outcomeKind === 'win' || outcomeKind === 'white' ? 'win' : outcomeKind === 'loss' || outcomeKind === 'black' ? 'lose' : 'draw');
   }, [outcomeKind, gameId]);
 
+  // Escape cierra el modal de resultado.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape' && outcome && dismissedGameId !== gameId) setDismissedGameId(gameId);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [outcome, dismissedGameId, gameId]);
+
   function undoMoves() {
     if (mode === 'online' || ui.coords.length === 0) return;
+    setPreviewPly(null);
+    setAnalysis(null);
     const remove = mode === 'cpu'
       ? (game.turn === myColor ? Math.min(2, ui.coords.length) : 1)
       : 1;
@@ -1601,6 +1616,7 @@ export default function App() {
 
   function stepBack() {
     setPlaying(false);
+    setPreviewPly(null);
     if (ui.coords.length === 0) return;
     setAnimations([]);
     setSelected(null);
