@@ -612,3 +612,55 @@ button:disabled { opacity: 0.45; cursor: default; }
   margin-bottom: 10px;
 }
 .side-exit .ic { width: 16px; flex: 0 0 16px; text-align: center; }
+
+/* Pulido de interfaz: cromo silencioso, un solo set de iconos, foco visible */
+:root {
+  --hair: rgba(17, 17, 17, 0.16);
+  --ink: #111;
+  --paper: #f7f7f5;
+}
+.icon { width: 16px; height: 16px; flex: 0 0 16px; display: block; }
+.side-label { text-transform: none; letter-spacing: 0.01em; font-weight: 600; color: #444; }
+.side-nav > button, .row button, .primary, .study-item, .study-toggle,
+.save-box button, .room-code-box button, .account-box button,
+.archive-head button, .save-box .save-toggle, .dialog-actions button {
+  border-color: var(--hair);
+}
+.side-nav > button.primary, .primary, .side-exit, .menu-btn-float,
+.mode-context, .clockrow.active, .result-actions .primary {
+  border-color: #111;
+}
+.clockrow, .eval-bar, .invite-link, .save-box, .study-note, .playback-note {
+  border-color: var(--hair);
+}
+.side-substatus, .tab-hint, .panel-status { color: #555; }
+.side-footer a, .board-footer a { color: #666; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible,
+[tabindex="0"]:focus-visible {
+  outline: 2px solid #111;
+  outline-offset: -2px;
+}
+.anim-piece { transition: transform 220ms ease; will-change: transform; }
+.result-modal-native {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  width: auto;
+  background: transparent;
+  overflow: visible;
+}
+.result-modal-native::backdrop { background: rgba(0, 0, 0, 0.45); }
+@media (max-width: 767px) {
+  .side-nav > button, .primary, .row button, .row input,
+  .save-box button, .room-code-box button, .account-box button,
+  .archive-head button, .save-box .save-toggle, .diff-btn,
+  .study-item, .study-toggle, .result-actions button, .install-btn,
+  .sound-btn, .vista-seg .diff-btn, .save-icon-btn {
+    min-height: 44px;
+  }
+  .save-icon-btn, .sound-btn { min-width: 44px; }
+  .install-btn { min-height: 44px; }
+  .side-section input, .row input { min-height: 44px; }
+}

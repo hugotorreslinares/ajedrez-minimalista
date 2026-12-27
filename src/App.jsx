@@ -360,6 +360,10 @@ export default function App() {
   const [animations, setAnimations] = useState([]);
   const animIdRef = useRef(0);
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
+  const sidebarRef = useRef(null);
+  const menuButtonRef = useRef(null);
+  const resultDialogRef = useRef(null);
+  const [focusSquare, setFocusSquare] = useState({ r: 6, c: 4 });
   const [cpuColor, setCpuColor] = useState('w');
   const [studyId, setStudyId] = useState(STUDIES[0].id);
   const [puzzle, setPuzzle] = useState(null);
@@ -419,6 +423,61 @@ export default function App() {
 
   function maybeCloseMobile() {
     if (typeof window !== 'undefined' && window.innerWidth < 768) setSidebarOpen(false);
+  }
+
+  const isMobileViewport = () => typeof window !== 'undefined' && window.innerWidth < 768;
+
+  // Drawer móvil: Escape cierra y el foco vuelve al botón de menú.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape' && isMobileViewport() && sidebarOpen) {
+        setSidebarOpen(false);
+        if (menuButtonRef.current) menuButtonRef.current.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sidebarOpen]);
+
+  // Al abrir el drawer en móvil, enfocar su primer control para navegar con teclado.
+  useEffect(() => {
+    if (!sidebarOpen || !isMobileViewport()) return;
+    const first = sidebarRef.current && sidebarRef.current.querySelector('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    if (first) first.focus();
+  }, [sidebarOpen]);
+
+  // Modal de resultado con <dialog> nativo: foco atrapado y cierre con Escape/cancel.
+  useEffect(() => {
+    const dlg = resultDialogRef.current;
+    if (!dlg) return;
+    const shouldShow = Boolean(outcome && dismissedGameId !== gameId);
+    if (shouldShow && !dlg.open) {
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      else dlg.setAttribute('open', '');
+    } else if (!shouldShow && dlg.open) {
+      dlg.close();
+    }
+  }, [outcome, dismissedGameId, gameId]);
+
+  // Navegación por teclado del tablero: flechas mueven el foco lógico; Enter/Espacio selecciona.
+  const keyPreviewRef = useRef(null);
+  keyPreviewRef.current = previewPly;
+  function onBoardKeyDown(e) {
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' '];
+    if (!keys.includes(e.key)) return;
+    if (keyPreviewRef.current != null) return;
+    const dr = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    const dc = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (dr || dc) {
+      e.preventDefault();
+      const nr = Math.max(0, Math.min(7, focusSquare.r + dr));
+      const nc = Math.max(0, Math.min(7, focusSquare.c + dc));
+      setFocusSquare({ r: nr, c: nc });
+      const el = document.querySelector('[data-square-r="' + nr + '"][data-square-c="' + nc + '"]');
+      if (el) el.focus({ preventScroll: true });
+      return;
+    }
+    // Enter/Espacio: sin preventDefault, el botón nativo ejecuta su click una sola vez.
   }
   const [clocks, setClocks] = useState({ w: 0, b: 0 });
   const [dismissedGameId, setDismissedGameId] = useState(null);
@@ -1732,13 +1791,15 @@ export default function App() {
 
   return (
     <main ref={appRef} className={'app' + (sidebarOpen ? ' sb-open' : '') + (focusMode ? ' focus-mode' : '')}>
-      <button type="button" className="menu-btn-float" aria-label="Abrir o cerrar menú" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)}>☰</button>
+      <button type="button" ref={menuButtonRef} className="menu-btn-float" aria-label="Abrir o cerrar menú" aria-expanded={sidebarOpen} aria-controls="app-sidebar" onClick={() => setSidebarOpen((v) => !v)}>
+        <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square"/></svg>
+      </button>
       <div className="view-cluster">
         <div className="vista-seg" role="group" aria-label="Vista">
           <button type="button" className={'diff-btn' + (!view3d ? ' active' : '')} aria-pressed={!view3d} onClick={() => toggleView(false)}>Minimalista</button>
           <button type="button" className={'diff-btn' + (view3d ? ' active' : '')} aria-pressed={view3d} onClick={() => toggleView(true)}>3D</button>
         </div>
-        <button type="button" className="sound-btn" aria-label={soundOn ? 'Desactivar sonido' : 'Activar sonido'} aria-pressed={soundOn} title={soundOn ? 'Sonido activado' : 'Sonido desactivado'} onClick={toggleSound}>{soundOn ? '🔊' : '🔇'}</button>
+        <button type="button" className="sound-btn" aria-label={soundOn ? 'Desactivar sonido' : 'Activar sonido'} aria-pressed={soundOn} title={soundOn ? 'Sonido activado' : 'Sonido desactivado'} onClick={toggleSound}>{soundOn ? <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4z" fill="currentColor"/><path d="M16 9c1.2 1.8 1.2 4.2 0 6M18.5 6.5c2.3 3.3 2.3 7.7 0 11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" strokeLinejoin="miter"/></svg> : <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4z" fill="currentColor"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square"/></svg>}</button>
       </div>
       {sidebarOpen ? (
         <button type="button" className="side-backdrop" aria-label="Cerrar menú" onClick={() => setSidebarOpen(false)} />
@@ -1751,7 +1812,7 @@ export default function App() {
         </div>
       ) : null}
 
-      <aside className="sidebar">
+      <aside ref={sidebarRef} id="app-sidebar" className="sidebar">
         {mode !== 'menu' ? (<button type="button" className="side-exit" onClick={goToMenu}><span className="ic">←</span><span className="label">Menú principal</span></button>) : null}
         <h1>Ajedrez</h1>
         {mode === 'menu' ? <p className="panel-status" aria-live="polite">{onlineStatus}</p> : null}
@@ -1777,10 +1838,10 @@ export default function App() {
         {mode === 'menu' ? (
           <>
                         <nav className="side-nav" aria-label="Modo de juego">
-              <button type="button" className={navTab === 'cpu' ? 'active' : ''} aria-pressed={navTab === 'cpu'} onClick={() => setNavTab('cpu')}><span className="ic">⚙</span><span className="label">Computadora</span></button>
-              <button type="button" className={navTab === 'online' ? 'active' : ''} aria-pressed={navTab === 'online'} onClick={() => setNavTab('online')}><span className="ic">◎</span><span className="label">Online</span></button>
-              <button type="button" className={navTab === 'local' ? 'active' : ''} aria-pressed={navTab === 'local'} onClick={() => setNavTab('local')}><span className="ic">♟</span><span className="label">Local</span></button>
-              <button type="button" className={navTab === 'study' ? 'active' : ''} aria-pressed={navTab === 'study'} onClick={() => setNavTab('study')}><span className="ic">▤</span><span className="label">Estudio</span></button>
+              <button type="button" className={navTab === 'cpu' ? 'active' : ''} aria-pressed={navTab === 'cpu'} onClick={() => setNavTab('cpu')}><span className="ic"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M9 9h6v6H9zM12 2v3M12 19v3M2 12h3M19 12h3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square"/></svg></span><span className="label">Computadora</span></button>
+              <button type="button" className={navTab === 'online' ? 'active' : ''} aria-pressed={navTab === 'online'} onClick={() => setNavTab('online')}><span className="ic"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg></span><span className="label">Online</span></button>
+              <button type="button" className={navTab === 'local' ? 'active' : ''} aria-pressed={navTab === 'local'} onClick={() => setNavTab('local')}><span className="ic"><PieceIcon piece={{ type: 'p', color: 'w' }} /></span><span className="label">Local</span></button>
+              <button type="button" className={navTab === 'study' ? 'active' : ''} aria-pressed={navTab === 'study'} onClick={() => setNavTab('study')}><span className="ic"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h13v18H5zM5 7h13M9 12h6M9 16h6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" strokeLinejoin="miter"/></svg></span><span className="label">Estudio</span></button>
             </nav>
 
             {navTab === 'cpu' ? (
@@ -2078,7 +2139,7 @@ export default function App() {
             <Board3D game={displayGame} flipped={flipped} selected={previewPly != null ? null : selected} legalMoves={effectiveSelectedMoves} checkSquare={displayCheck && displayKingPos ? displayKingPos : null} showCoords={mode === 'study'} lastMove={displayLastMove} hintMove={hintMove} onSquare={handleSquare} />
           </Suspense>
         ) : (
-        <div className="board" role="grid" aria-label="Tablero de ajedrez">
+        <div className="board" role="grid" aria-label="Tablero de ajedrez" onKeyDown={onBoardKeyDown}>
           {rows.map((r) => cols.map((c) => {
             const piece = displayGame.board[r][c];
             const moveTo = effectiveSelectedMoves.find((m) => m.to.r === r && m.to.c === c);
@@ -2093,6 +2154,9 @@ export default function App() {
             return (
               <button
                 key={sqName(r, c)} type="button" className={className} aria-label={sqName(r, c)}
+                data-square-r={r} data-square-c={c}
+                tabIndex={focusSquare.r === r && focusSquare.c === c ? 0 : -1}
+                onFocus={() => setFocusSquare({ r, c })}
                 onClick={() => handleSquare(r, c)}
               >
                 {piece && !animations.some((a) => a.to.r === r && a.to.c === c) ? <PieceIcon piece={piece} /> : null}
@@ -2129,8 +2193,8 @@ export default function App() {
       </section>
 
       {outcome && dismissedGameId !== gameId ? (
-        <div className="result-modal-backdrop" onClick={() => setDismissedGameId(gameId)}>
-          <div className="result-modal" role="dialog" aria-modal="true" aria-label={outcomeTitle} onClick={(e) => e.stopPropagation()}>
+        <dialog ref={resultDialogRef} className="result-modal-native" aria-label={outcomeTitle} onCancel={() => setDismissedGameId(gameId)}>
+          <div className="result-modal">
             <button type="button" className="result-close" aria-label="Cerrar" onClick={() => setDismissedGameId(gameId)}>✕</button>
             <h2 className={'result-title' + (outcomeKind === 'win' ? ' win' : outcomeKind === 'loss' ? ' loss' : '')}>{outcomeTitle}</h2>
             <p className="result-sub">{outcomeSub}</p>
@@ -2143,7 +2207,7 @@ export default function App() {
               <a className="download-link" href={sharePreview} download="partida-final.png">Descargar imagen de la partida</a>
             ) : null}
           </div>
-        </div>
+        </dialog>
       ) : null}
       <button type="button" className="fs-exit" onClick={exitFullscreen} aria-label="Salir pantalla completa">✕</button>
     </main>
