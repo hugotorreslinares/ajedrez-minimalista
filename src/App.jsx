@@ -473,8 +473,10 @@ export default function App() {
       const nr = Math.max(0, Math.min(7, focusSquare.r + dr));
       const nc = Math.max(0, Math.min(7, focusSquare.c + dc));
       setFocusSquare({ r: nr, c: nc });
-      const el = document.querySelector('[data-square-r="' + nr + '"][data-square-c="' + nc + '"]');
-      if (el) el.focus({ preventScroll: true });
+      setTimeout(() => {
+        const el = document.querySelector('[data-square-r="' + nr + '"][data-square-c="' + nc + '"]');
+        if (el) el.focus({ preventScroll: true });
+      }, 0);
       return;
     }
     // Enter/Espacio: sin preventDefault, el botón nativo ejecuta su click una sola vez.
